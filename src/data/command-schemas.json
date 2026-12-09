@@ -1,12 +1,12 @@
 {
- "backend_version": "0.9.16",
- "generated_at": "2026-12-09T11:30:22Z",
+ "backend_version": "0.9.19",
+ "generated_at": "2026-12-09T18:37:17Z",
  "global_options": {
   "dmrifiberprofile": [
    {
     "action": "store",
     "choices": null,
-    "default": "~/.niral-dti/dmrifiberprofile-0.9.16",
+    "default": "~/.niral-dti/dmrifiberprofile-0.9.19",
     "dest": "config_dir",
     "flags": [
      "--config-dir"
@@ -21,7 +21,7 @@
    {
     "action": "store",
     "choices": null,
-    "default": "~/.niral-dti/dmrifiberprofile-0.9.16/log.txt",
+    "default": "~/.niral-dti/dmrifiberprofile-0.9.19/log.txt",
     "dest": "log",
     "flags": [
      "--log"
