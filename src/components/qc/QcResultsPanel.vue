@@ -30,19 +30,20 @@
       </q-banner>
 
       <q-list bordered separator class="rounded-borders">
-        <q-expansion-item v-for="s in sections" :key="s.id" v-model="expanded[s.id]" :icon="s.icon" header-class="text-weight-medium">
+        <q-expansion-item v-for="s in sections" :key="s.id" v-model="expanded[s.id]" :icon="s.icon" header-class="text-weight-medium"
+                          :id="`qc-section-${s.id}`">
           <template v-slot:header>
             <q-item-section avatar><q-icon :name="s.icon" color="primary" /></q-item-section>
             <q-item-section>{{ s.label }}</q-item-section>
             <q-item-section side><q-badge color="grey-7" :label="s.id === 'profiles' ? profileCount : s.artifacts.length" /></q-item-section>
           </template>
           <div v-if="expanded[s.id]" class="q-pa-sm">
-            <ProfilesView v-if="s.id === 'profiles'" :artifacts="s.artifacts" />
+            <ProfilesView v-if="s.id === 'profiles'" :artifacts="s.artifacts" :focus="normFocus" />
             <q-list v-else separator>
               <q-expansion-item v-for="a in s.artifacts" :key="a.path" v-model="opened[a.path]" dense
                                 :label="a.label" :caption="caption(a)" :icon="iconOf(a)" expand-separator>
                 <div v-if="opened[a.path]" class="q-pa-sm">
-                  <ArtifactView :artifact="a" />
+                  <ArtifactView :artifact="a" @show-norm="showNorm" />
                 </div>
               </q-expansion-item>
             </q-list>
@@ -54,7 +55,9 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, ref, reactive, computed, watch } from 'vue';
+import { defineComponent, ref, reactive, computed, watch, nextTick } from 'vue';
+import { useQuasar } from 'quasar';
+import { NormFocus } from 'src/qc/norm';
 import { discoverQc } from 'src/qc/discovery';
 import { QcArtifact, QcDiscovery, SECTIONS } from 'src/qc/types';
 import ArtifactView from 'src/components/qc/ArtifactView.vue';
@@ -62,7 +65,7 @@ import ProfilesView from 'src/components/qc/ProfilesView.vue';
 
 const ICONS: Record<string, string> = {
   summary: 'summarize', motion: 'show_chart', ndc: 'show_chart', fit: 'show_chart', table: 'table_chart', regqc: 'table_chart',
-  profileqc: 'table_chart', excluded: 'block', image: 'image', gallery: 'collections', log: 'article', status: 'info', pdf: 'picture_as_pdf',
+  profileqc: 'table_chart', excluded: 'block', dwi: 'view_in_ar', fibers: 'timeline', image: 'image', gallery: 'collections', log: 'article', status: 'info', pdf: 'picture_as_pdf',
 };
 
 // QC results of an output folder of DTIPlayground. Self-contained: give it the folder (server path).
@@ -73,7 +76,10 @@ export default defineComponent({
   props: {
     outputDir: { type: String, default: '' },
   },
-  setup(props) {
+  emits: ['discovered'],
+  setup(props, { emit }) {
+    const $q = useQuasar();
+    const normFocus = ref<NormFocus | null>(null);
     const discovery = ref<QcDiscovery | null>(null);
     const loading = ref(false);
     const error = ref('');
@@ -88,12 +94,14 @@ export default defineComponent({
       Object.keys(opened).forEach((k) => delete opened[k]);
       discovery.value = null;
       error.value = '';
+      normFocus.value = null;
       if (!dir) return;
       loading.value = true;
       try {
         const d = await discoverQc(dir);
         if (my !== token) return;
         discovery.value = d;
+        emit('discovered', d);
         d.artifacts.forEach((a) => { opened[a.path] = !!a.primary; });
         const present = SECTIONS.filter((s) => d.artifacts.some((a) => a.section === s.id)).map((s) => s.id);
         const first = present.find((id) => !['logs', 'other'].includes(id)) ?? present[0];
@@ -114,7 +122,19 @@ export default defineComponent({
     const profileCount = computed(() => (discovery.value?.artifacts || []).filter((a) => a.kind === 'profile').length);
     const caption = (a: QcArtifact) => (a.group ? `${a.group}/` : '') + (a.kind === 'gallery' ? '' : a.name);
     const iconOf = (a: QcArtifact) => ICONS[a.kind] || 'description';
-    return { discovery, loading, error, expanded, opened, discover, sections, profileCount, caption, iconOf };
+
+    // a row of a profile QC table: the Profiles section with that subject against the norm
+    function showNorm(f: NormFocus) {
+      if (!profileCount.value) {
+        $q.notify({ type: 'warning', message: 'No profile tables were found in this folder: open the folder that holds both the '
+          + 'profile QC output and the (cleaned) profiles, e.g. the parent of Profiles_Stats.' });
+        return;
+      }
+      normFocus.value = { ...f };
+      expanded.profiles = true;
+      nextTick(() => document.getElementById('qc-section-profiles')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+    return { discovery, loading, error, expanded, opened, discover, sections, profileCount, caption, iconOf, normFocus, showNorm };
   },
 });
 

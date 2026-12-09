@@ -16,6 +16,9 @@
                          label="Batch output folder (dmriprep bids / run-batch output, with batch/manifest.tsv)" />
       </div>
       <div class="col-auto">
+        <RecentFolders kind="batch" @select="(p) => { dirInput = p; openDir(); }" />
+      </div>
+      <div class="col-auto">
         <q-btn color="primary" no-caps label="Open" :disable="!dirInput" @click="openDir" />
       </div>
     </div>
@@ -61,6 +64,7 @@
       <q-tabs v-model="tab" dense align="left" no-caps class="text-primary">
         <q-tab name="datasets" :label="`Datasets (${data.rows.length})`" />
         <q-tab name="skipped" :label="`Skipped (${data.skipped.length})`" />
+        <q-tab name="cohort" label="Cohort QC" :disable="!data.qcTable" />
         <q-tab name="qc" label="QC table" :disable="!data.qcTable" />
         <q-tab name="report" label="QC report" :disable="!data.hasQcReport" />
         <q-tab name="slurm" label="SLURM" :disable="!data.hasSlurmScript" />
@@ -99,6 +103,14 @@
           <thead><tr><th class="text-left">name</th><th class="text-left">reason</th></tr></thead>
           <tbody><tr v-for="s in data.skipped" :key="s.name"><td>{{ s.name }}</td><td>{{ s.reason }}</td></tr></tbody>
         </q-markup-table>
+      </div>
+
+      <div v-else-if="tab === 'cohort' && data.qcTable">
+        <div class="text-caption text-grey-8 q-mb-sm">
+          Values of {{ qcTablePath }} across the datasets (written by <code>dmriprep batch-report</code> /
+          <code>bids ... group</code>; datasets processed since then are not in it).
+        </div>
+        <CohortQc :table="data.qcTable" @open="openById" />
       </div>
 
       <div v-else-if="tab === 'qc' && data.qcTable">
@@ -141,7 +153,7 @@
       </div>
     </template>
 
-    <BatchDatasetDialog v-model="dialogOpen" :out="dir" :row="selectedRow" />
+    <BatchDatasetDialog v-model="dialogOpen" :out="dir" :row="selectedRow" :initial-tab="dialogTab" />
   </q-page>
 </template>
 
@@ -151,6 +163,9 @@ import { useRoute, useRouter } from 'vue-router';
 import { copyToClipboard, useQuasar } from 'quasar';
 import RemoteFileInput from 'src/components/RemoteFileInput.vue';
 import BatchDatasetDialog from 'src/components/batch/BatchDatasetDialog.vue';
+import CohortQc from 'src/components/batch/CohortQc.vue';
+import RecentFolders from 'src/components/qc/RecentFolders.vue';
+import { useRecentStore } from 'src/stores/recent';
 import { fileUrl, listDirOrEmpty, readTextOrNull } from 'src/api/files';
 import { BatchData, loadBatch, NotABatchError } from 'src/batch/load';
 import * as L from 'src/batch/layout';
@@ -160,7 +175,7 @@ import {
 
 export default defineComponent({
   name: 'BatchDashboard',
-  components: { RemoteFileInput, BatchDatasetDialog },
+  components: { RemoteFileInput, BatchDatasetDialog, CohortQc, RecentFolders },
   setup() {
     const $q = useQuasar();
     const route = useRoute();
@@ -176,6 +191,8 @@ export default defineComponent({
     const stateFilter = ref<string[]>([]);
     const dialogOpen = ref(false);
     const selectedRow = ref<DatasetRow | null>(null);
+    const dialogTab = ref('status');
+    const recent = useRecentStore();
     const reportHtml = ref<string | null>(null);
     const reportLoading = ref(false);
     const slurmText = ref('');
@@ -193,6 +210,7 @@ export default defineComponent({
         if (g !== generation) return;
         data.value = d;
         error.value = '';
+        recent.add('batch', dir.value);
         if (selectedRow.value) selectedRow.value = d.rows.find((r) => r.id === selectedRow.value!.id) ?? selectedRow.value;
         urls.qcTable = d.qcTable ? await fileUrl(L.qcTablePath(dir.value)) : '';
         urls.qcReport = d.hasQcReport ? await fileUrl(L.qcReportPath(dir.value)) : '';
@@ -294,9 +312,16 @@ export default defineComponent({
       },
     })) as any[]);
 
-    function openRow(row: DatasetRow) {
+    function openRow(row: DatasetRow, tabName = 'status') {
       selectedRow.value = row;
+      dialogTab.value = tabName;
       dialogOpen.value = true;
+    }
+    // a dataset of the cohort charts: its QC tab
+    function openById(id: string) {
+      const row = data.value?.rows.find((r) => r.id === id);
+      if (row) openRow(row, 'qc');
+      else $q.notify({ message: `${id} is not in batch/manifest.tsv`, type: 'warning' });
     }
     function copy(text: string) {
       copyToClipboard(text).then(() => $q.notify({ message: 'Copied', type: 'positive', timeout: 1000 }))
@@ -311,7 +336,7 @@ export default defineComponent({
     return {
       dir, dirInput, data, loading, error, tab, search, stateFilter, stateOptions, counts, noStatusCount, filteredRows,
       columns, qcColumns, toggleState, stateColor, openDir, load, autoRefresh, refreshSeconds, intervalOptions,
-      dialogOpen, selectedRow, openRow, copy, reportHtml, reportLoading, urls, qcTablePath, qcReportPath, datasheetPath,
+      dialogOpen, selectedRow, dialogTab, openRow, openById, copy, reportHtml, reportLoading, urls, qcTablePath, qcReportPath, datasheetPath,
       slurmScript, slurmText, slurmIds,
     };
   },

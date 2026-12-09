@@ -348,12 +348,14 @@ export function profileMean(p: ProfileData): Num[] {
 
 // <tract>_<metric>_agebinstats.csv (profile_qc.write_agebin_stats): Arc_Length + <bin>_mean / <bin>_std / <bin>_N /
 // <bin>_p<percentile>: the mean and std of each age bin.
-export function parseAgeBinStats(table: Table): { arc: number[]; bins: { label: string; mean: Num[]; std: Num[] }[] } {
+// <bin>_N is the number of profiles at each position (n: undefined without that column).
+export function parseAgeBinStats(table: Table): { arc: number[]; bins: { label: string; mean: Num[]; std: Num[]; n?: Num[] }[] } {
   const arcCol = table.columns.find((c) => ARC_COLUMN.test(c)) ?? table.columns[0];
   const arc = table.rows.map((r, i) => toNumber(r[arcCol]) ?? i);
   const bins = table.columns.filter((c) => c.endsWith('_mean')).map((c) => {
     const label = c.slice(0, -'_mean'.length);
-    return { label, mean: column(table, c), std: column(table, `${label}_std`) };
+    const n = hasColumn(table, `${label}_N`) ? column(table, `${label}_N`) : undefined;
+    return { label, mean: column(table, c), std: column(table, `${label}_std`), ...(n ? { n } : {}) };
   });
   return { arc, bins };
 }

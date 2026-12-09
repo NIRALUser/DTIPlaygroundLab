@@ -55,3 +55,49 @@ export function formatTick(v: number): string {
   if (a !== 0 && (a >= 1e5 || a < 1e-3)) return v.toExponential(1);
   return String(Number(v.toPrecision(6)));
 }
+
+// SVG path of the band between *lower* and *upper* (e.g. mean -/+ 2 SD), one closed shape per run of positions where
+// both are present.
+export function areaPath(xs: number[], lower: Num[], upper: Num[], sx: (x: number) => number, sy: (y: number) => number): string {
+  let d = '';
+  let run: number[] = [];
+  const ok = (v: Num | undefined) => v !== null && v !== undefined && Number.isFinite(v);
+  const flush = () => {
+    if (run.length) {
+      const top = run.map((i, k) => `${k ? 'L' : 'M'}${sx(xs[i]).toFixed(1)},${sy(upper[i] as number).toFixed(1)}`).join('');
+      const bottom = [...run].reverse().map((i) => `L${sx(xs[i]).toFixed(1)},${sy(lower[i] as number).toFixed(1)}`).join('');
+      d += `${top}${bottom}Z`;
+    }
+    run = [];
+  };
+  for (let i = 0; i < xs.length; i += 1) {
+    if (ok(lower[i]) && ok(upper[i])) run.push(i); else flush();
+  }
+  flush();
+  return d;
+}
+
+// Offsets across the value axis of the points of a strip plot (beeswarm): the points at the pixel positions *pos*
+// (along the value axis) are moved apart so that dots of radius *r* don't overlap, alternating on both sides of the
+// center line, at most *maxOffset* away (they overlap beyond). Same order as *pos*.
+export function swarmOffsets(pos: number[], r: number, maxOffset = Infinity): number[] {
+  const order = pos.map((p, i) => i).sort((a, b) => pos[a] - pos[b]);
+  const out = new Array<number>(pos.length).fill(0);
+  const placed: { p: number; o: number }[] = [];
+  const d = 2 * r;
+  for (const i of order) {
+    const p = pos[i];
+    const near = placed.filter((q) => p - q.p < d);
+    let chosen = 0;
+    for (let k = 0; ; k += 1) {
+      const o = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * d * 0.55;
+      if (Math.abs(o) > maxOffset) { chosen = (k % 2 ? 1 : -1) * maxOffset * ((i * 0.618034) % 1); break; } // full: overlap
+      if (near.every((q) => (p - q.p) ** 2 + (o - q.o) ** 2 >= d * d * 0.98)) { chosen = o; break; }
+    }
+    out[i] = chosen;
+    placed.push({ p, o: chosen });
+    // keep only the points that can still collide
+    while (placed.length && p - placed[0].p >= d) placed.shift();
+  }
+  return out;
+}

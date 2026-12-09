@@ -78,6 +78,12 @@ describe('discoverQc: dmriprep run / batch dataset folder', () => {
     expect(d.listed).toBe(6);
   });
 
+  it('links the DWI images to the DWI viewer', async () => {
+    const d = await discoverQc('/out');
+    expect(d.artifacts.filter((a) => a.section === 'viewers').map((a) => [a.kind, a.name, a.label])).toEqual([
+      ['dwi', 'sub1_QCed.nrrd', 'Preprocessed DWI']]);
+  });
+
   it('uses the module files when the root copies are missing', async () => {
     tree['/out'] = ['log.txt', 'sub1/'];
     const d = await discoverQc('/out');
@@ -123,6 +129,20 @@ describe('discoverQc: dmrifiberprofile outputs', () => {
     expect(d.artifacts.find((a) => a.name === 'log.txt')?.section).toBe('logs');
     expect(d.artifacts.find((a) => a.name === 'datasheet_detected.csv')?.section).toBe('other');
     expect(d.listed).toBe(5); // root, stem, 00_EXTRACT_Profile, AD, FA
+    // the parameterized fibers are linked to the tract viewer, not listed
+    expect(d.artifacts.filter((a) => a.kind === 'fibers').map((a) => [a.path, a.section, a.files])).toEqual([
+      ['/fp/datasheet_detected/00_EXTRACT_Profile/parameterized_fibers', 'viewers', undefined]]);
+  });
+
+  it('links folders of fibers to the tract viewer, with their names when they are few', async () => {
+    tree['/fp'] = ['tracts/', 'sub1_dwi.nii.gz', 'sub1_QCed_FA.nii.gz'];
+    tree['/fp/tracts'] = ['CST_L.vtk', 'CST_R.vtp', 'CST_L.json'];
+    const d = await discoverQc('/fp');
+    expect(d.artifacts.filter((a) => a.section === 'viewers').map((a) => [a.kind, a.path, a.files])).toEqual([
+      ['dwi', '/fp/sub1_dwi.nii.gz', undefined], ['fibers', '/fp/tracts', ['CST_L.vtk', 'CST_R.vtp']]]);
+    tree['/fp/tracts'] = Array.from({ length: 25 }, (_, i) => `t${i}.vtk`);
+    const many = await discoverQc('/fp');
+    expect(many.artifacts.find((a) => a.kind === 'fibers')).toMatchObject({ path: '/fp/tracts', files: undefined });
   });
 
   it('finds the registration and profile QC tables, plots and logs', async () => {

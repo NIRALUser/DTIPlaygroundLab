@@ -7,6 +7,7 @@
                 use-input input-debounce="0" @filter="filterTracts" />
       <div class="text-caption text-grey-8">{{ profileArtifacts.length }} profile table(s) in {{ sets.length }} folder(s)</div>
     </div>
+    <q-banner v-if="focusMissing" dense class="bg-orange-1 q-mb-sm">{{ focusMissing }}</q-banner>
     <div v-if="!selected" class="text-grey-8">No profile table for this metric and tract.</div>
     <template v-else>
       <div class="text-caption text-grey-8 ellipsis q-mb-xs" :title="selected.path">{{ selected.path }}</div>
@@ -15,12 +16,20 @@
       <div v-else-if="!profile || !profile.cases.length" class="text-grey-8">The profile table is empty.</div>
       <template v-else>
         <div v-if="partial" class="text-caption text-warning">{{ partial }}</div>
-        <LineChart :x="profile.arc" :series="series" :title="`${tract} ${metric}: ${profile.cases.length} profile(s)`"
-                   x-label="Arc length" :y-label="metric || ''" :height="280" />
-        <div v-if="ageBins && ageBins.bins.length" class="q-mt-md">
-          <LineChart :x="ageBins.arc" :series="ageSeries" :title="`Age-bin means (${ageBinArtifact?.name})`"
-                     x-label="Arc length" :y-label="metric || ''" :height="220" />
-        </div>
+        <q-tabs v-model="view" dense no-caps align="left" class="text-primary q-mb-xs">
+          <q-tab name="all" label="All profiles" />
+          <q-tab name="subject" label="Subject against the norm" />
+        </q-tabs>
+        <template v-if="view === 'all'">
+          <LineChart :x="profile.arc" :series="series" :title="`${tract} ${metric}: ${profile.cases.length} profile(s)`"
+                     x-label="Arc length" :y-label="metric || ''" :height="280" />
+          <div v-if="ageBins && ageBins.bins.length" class="q-mt-md">
+            <LineChart :x="ageBins.arc" :series="ageSeries" :title="`Age-bin means (${ageBinArtifact?.name})`"
+                       x-label="Arc length" :y-label="metric || ''" :height="220" />
+          </div>
+        </template>
+        <NormProfileView v-else :profile="profile" :age-bins="ageBins" :tract="tract || ''" :metric="metric || ''"
+                         :table-path="selected.path" :other-tables="otherTables" :focus="subjectFocus" />
         <q-expansion-item dense icon="table_chart" label="Table" header-class="text-primary">
           <QcTable v-if="table" :table="table" />
         </q-expansion-item>
@@ -38,6 +47,8 @@ import { QcArtifact } from 'src/qc/types';
 import { parseProfile, profileMean, parseAgeBinStats, ProfileData } from 'src/qc/parsers';
 import LineChart from 'src/components/qc/LineChart.vue';
 import QcTable from 'src/components/qc/QcTable.vue';
+import NormProfileView from 'src/components/qc/NormProfileView.vue';
+import { NormFocus } from 'src/qc/norm';
 
 const dirname = (p: string) => p.replace(/\/[^/]*$/, '');
 async function readTableOrNull(path: string): Promise<Table | null> {
@@ -48,9 +59,10 @@ async function readTableOrNull(path: string): Promise<Table | null> {
 // means of profile QC when they are next to the table.
 export default defineComponent({
   name: 'ProfilesView',
-  components: { LineChart, QcTable },
+  components: { LineChart, QcTable, NormProfileView },
   props: {
     artifacts: { type: Array as PropType<QcArtifact[]>, required: true },
+    focus: { type: Object as PropType<NormFocus | null>, default: null }, // a subject to show against the norm
   },
   setup(props) {
     const profileArtifacts = computed(() => props.artifacts.filter((a) => a.kind === 'profile'));
@@ -73,6 +85,31 @@ export default defineComponent({
     watch(allTracts, (ts) => { if (!tract.value || !ts.includes(tract.value)) tract.value = ts[0] ?? null; }, { immediate: true });
 
     const selected = computed(() => inSet.value.find((a) => a.metric === metric.value && a.tract === tract.value) || null);
+    const same = (a?: string | null, b?: string | null) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+    // the tables of this tract and metric in the other folders (the subject may be in one of them)
+    const otherTables = computed(() => profileArtifacts.value
+      .filter((a) => a.tract === tract.value && same(a.metric, metric.value)).map((a) => a.path));
+
+    // a profile QC row: its tract and metric (profile QC writes the metric in lower case), preferably in this folder
+    const view = ref<'all' | 'subject'>('all');
+    const subjectFocus = ref<NormFocus | null>(null);
+    const focusMissing = ref('');
+    watch(() => props.focus, (f) => {
+      if (!f) return;
+      focusMissing.value = '';
+      const hits = profileArtifacts.value.filter((a) => a.tract === f.tract && same(a.metric, f.metric));
+      const hit = hits.find((a) => setOf(a) === set.value) ?? hits[0];
+      if (hit) {
+        set.value = setOf(hit);
+        metric.value = hit.metric as string;
+        tract.value = hit.tract as string;
+      } else {
+        focusMissing.value = `No ${f.tract} ${f.metric} profile table was found in this folder: choose another tract or metric, `
+          + `or open the folder of the profiles (e.g. the parent folder of the profile QC output).`;
+      }
+      subjectFocus.value = { ...f };
+      view.value = 'subject';
+    }, { immediate: true });
     const ageBinArtifact = computed(() => props.artifacts.find((a) => a.kind === 'agebinstats' && selected.value
       && a.path === selected.value.path.replace(/\.csv$/i, '_agebinstats.csv')) || null);
 
@@ -110,7 +147,7 @@ export default defineComponent({
     const ageSeries = computed(() => (ageBins.value ? ageBins.value.bins.map((b) => ({ name: `${b.label} mean`, values: b.mean })) : []));
 
     return { profileArtifacts, sets, set, metric, tract, metrics, tracts, filterTracts, selected, ageBinArtifact, loading, error,
-      table, profile, ageBins, series, ageSeries, partial };
+      table, profile, ageBins, series, ageSeries, partial, view, otherTables, subjectFocus, focusMissing };
   },
 });
 </script>

@@ -1,6 +1,6 @@
 // Types of the QC results viewer (artifacts found in a DTIPlayground output folder).
 
-export type SectionId = 'motion' | 'image' | 'registration' | 'profileqc' | 'profiles' | 'logs' | 'other';
+export type SectionId = 'motion' | 'image' | 'registration' | 'profileqc' | 'profiles' | 'viewers' | 'logs' | 'other';
 
 export const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
   { id: 'motion', label: 'Motion & eddy', icon: 'directions_run' },
@@ -8,6 +8,7 @@ export const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
   { id: 'registration', label: 'Registration QC', icon: 'layers' },
   { id: 'profileqc', label: 'Profile QC', icon: 'rule' },
   { id: 'profiles', label: 'Profiles', icon: 'show_chart' },
+  { id: 'viewers', label: 'Images & fiber tracts (viewers)', icon: 'view_in_ar' },
   { id: 'logs', label: 'Logs', icon: 'article' },
   { id: 'other', label: 'Other tables / images', icon: 'folder' },
 ];
@@ -21,8 +22,9 @@ export const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
 //  image     one PNG/JPG                                      gallery  a folder of images (listed when opened)
 //  log       text file (tail)                                 status  status.json / batch_status.yml
 //  pdf       a PDF (download link)
+//  dwi       a DWI image (link to the DWI viewer)              fibers  a folder of .vtk / .vtp fibers (link to the tract viewer)
 export type ArtifactKind = 'summary' | 'motion' | 'ndc' | 'fit' | 'table' | 'regqc' | 'profileqc' | 'excluded'
-  | 'profile' | 'agebinstats' | 'image' | 'gallery' | 'log' | 'status' | 'pdf';
+  | 'profile' | 'agebinstats' | 'image' | 'gallery' | 'log' | 'status' | 'pdf' | 'dwi' | 'fibers';
 
 export interface QcArtifact {
   section: SectionId;
@@ -38,6 +40,7 @@ export interface QcArtifact {
   primary?: boolean; // opened by default
   tract?: string; // profiles
   metric?: string;
+  files?: string[]; // fibers: the fiber files of the folder when it was listed (and they are few)
 }
 
 export interface QcDiscovery {

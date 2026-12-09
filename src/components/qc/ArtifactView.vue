@@ -8,6 +8,12 @@
       <q-btn outline color="primary" icon="picture_as_pdf" label="Open PDF" type="a" :href="url" target="_blank" :disable="!url" />
       <span class="text-caption text-grey-8">{{ artifact.path }} (opens or downloads in the browser; not found if the step did not write it)</span>
     </div>
+    <div v-else-if="link" class="row items-center q-gutter-sm">
+      <q-btn outline color="primary" no-caps :icon="artifact.kind === 'dwi' ? 'view_in_ar' : 'timeline'"
+             :label="artifact.kind === 'dwi' ? 'Open in DWI viewer' : 'Open in tract viewer'" :to="link" />
+      <span class="text-caption text-grey-8 ellipsis" :title="artifact.path">{{ artifact.path }}<span
+        v-if="artifact.files"> ({{ artifact.files.join(', ') }})</span></span>
+    </div>
     <template v-else-if="artifact.kind === 'status'">
       <div v-if="loading" class="row items-center q-gutter-sm text-grey-8"><q-spinner size="20px" /><span>Loading ...</span></div>
       <div v-else-if="error" class="text-negative">{{ error }}</div>
@@ -113,7 +119,11 @@
             <QcTable :table="tractSummary" :rows-per-page="10" />
           </q-expansion-item>
           <q-expansion-item dense icon="table_chart" :label="flaggedOnly && whole ? 'Flagged profiles (whole file)' : 'All profiles'" header-class="text-primary">
-            <QcTable :table="shownTable" />
+            <div class="text-caption text-grey-8 q-px-sm">
+              <q-icon name="ssid_chart" color="primary" /> on a row: that profile against the normative mean ± SD of its age bin
+              (section Profiles).
+            </div>
+            <QcTable :table="shownTable" :row-action="normAction" @row-action="showNorm" />
           </q-expansion-item>
         </template>
 
@@ -147,6 +157,8 @@ import QcTable from 'src/components/qc/QcTable.vue';
 import LineChart from 'src/components/qc/LineChart.vue';
 import ImageGallery from 'src/components/qc/ImageGallery.vue';
 import LogView from 'src/components/qc/LogView.vue';
+import { focusOfRow } from 'src/qc/norm';
+import { viewerLink } from 'src/qc/viewerLinks';
 
 // One QC artifact, loaded when the component is mounted (i.e. when its section is opened).
 export default defineComponent({
@@ -155,7 +167,9 @@ export default defineComponent({
   props: {
     artifact: { type: Object as PropType<QcArtifact>, required: true },
   },
-  setup(props) {
+  // show-norm: a row of a profile QC table to show against the normative model (NormFocus)
+  emits: ['show-norm'],
+  setup(props, { emit }) {
     const loading = ref(false);
     const error = ref('');
     const table = ref<Table | null>(null);
@@ -207,7 +221,7 @@ export default defineComponent({
       flaggedOnly.value = false;
       preview.value = false;
       if (a.kind === 'pdf') { url.value = await fileUrl(a.path); return; }
-      if (['image', 'gallery', 'log'].includes(a.kind)) return;
+      if (['image', 'gallery', 'log', 'dwi', 'fibers'].includes(a.kind)) return;
       loading.value = true;
       try {
         if (a.kind === 'status') {
@@ -227,6 +241,13 @@ export default defineComponent({
     }
     onMounted(load);
     watch(() => props.artifact.path, load);
+
+    const link = computed(() => viewerLink(props.artifact));
+    const normAction = { label: 'Show against the norm', icon: 'ssid_chart' };
+    function showNorm(row: Record<string, string>) {
+      const f = focusOfRow(row);
+      if (f) emit('show-norm', f);
+    }
 
     const charts = computed(() => (table.value ? perVolumeCharts(props.artifact.kind, table.value) : []));
     const chartMarks = computed(() => (props.artifact.kind === 'ndc' ? [] : (charts.value[0]?.series[0]?.marks || [])));
@@ -265,7 +286,8 @@ export default defineComponent({
 
     return { loading, error, table, statusData, url, asTable, charts, chartMarks, xInfo, paired, flipWarning, flipNote, reg,
       tractSummary, tractTotals, reasons, stateColor, fmt: formatValue, preview, totalBytes, whole, flaggedOnly, scanning,
-      scanError, scannedBytes, scannedRows, progress, scan, cancelScan, scope, shownTable, bytes: formatBytes };
+      scanError, scannedBytes, scannedRows, progress, scan, cancelScan, scope, shownTable, bytes: formatBytes, link, normAction,
+      showNorm };
   },
 });
 </script>

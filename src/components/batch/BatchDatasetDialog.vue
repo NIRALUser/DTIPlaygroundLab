@@ -101,6 +101,7 @@ export default defineComponent({
     modelValue: { type: Boolean, default: false },
     out: { type: String, required: true },
     row: { type: Object as PropType<DatasetRow | null>, default: null },
+    initialTab: { type: String, default: 'status' }, // tab shown when the dialog opens (status, logs, protocol, inputs, qc)
   },
   emits: ['update:modelValue'],
   setup(props) {
@@ -133,8 +134,9 @@ export default defineComponent({
         logIndex.value = first < 0 ? 0 : first;
       } finally { logsLoading.value = false; }
     }
-    watch(() => [props.modelValue, props.row?.id, props.out], () => {
+    watch(() => [props.modelValue, props.row?.id, props.out], (nv, ov) => {
       if (!props.modelValue) { loadedFor = ''; return; }
+      if (!ov || !ov[0] || nv[1] !== ov[1]) tab.value = props.initialTab;
       load();
     }, { immediate: true });
 

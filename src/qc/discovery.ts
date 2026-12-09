@@ -12,6 +12,7 @@
 //   qc-profiles    Profiles_Stats/{profile_qc_<ref>[_clean].csv, excluded_cases.csv, summary_*.csv, out_of_range.csv,
 //                  batch_shifts_<ref>.csv}, StatPlots/Plots/*.png, StatPlots/Plots/excluded/*.png,
 //                  StatsPlots_Clean/Plots/*.png, <clean dir>/<metric>/<tract>_<metric>.csv (profile_qc.py)
+// Images and fibers are linked to the viewers (/dmriviewer?tab=dwi&file=..., /dmriviewer?tab=tract&folder=...).
 import { listDirOrEmpty, DirEntry } from 'src/api/files';
 import { QcArtifact, QcDiscovery, SectionId, ArtifactKind } from 'src/qc/types';
 
@@ -30,6 +31,10 @@ const SKIP_DIRS = /^(\.|__pycache__$|parameterized_fibers$|subject_profiles$|com
 const FIBERPROFILE_MODULES = /^(EXTRACT_Profile|IDENTITY_Process)$/;
 const IMAGE = /\.(png|jpe?g|gif|svg)$/i;
 const TABLE = /\.(tsv|csv)$/i;
+// DWI images: the preprocessed DWI of dmriprep (<base>_QCed.<ext>) and BIDS-style inputs (<...>_dwi.<ext>)
+const DWI_FILE = /(_qced|_dwi)\.(nii\.gz|nii|nrrd|nhdr)$/i;
+const FIBER_FILE = /\.(vtk|vtp)$/i;
+const FIBER_FILES_LISTED = 20; // fibers of a folder passed to the tract viewer by name, up to this number
 
 interface Rule {
   re: RegExp;
@@ -220,6 +225,22 @@ export function classifyListing(root: string, ctx: Ctx, entries: DirEntry[], gal
     }
   }
 
+  // DWI images (output root and one level below) and folders of fibers: links to the viewers
+  if (!ctx.module && ctx.depth <= 1) {
+    for (const f of files.filter((x) => !used.has(x.path) && DWI_FILE.test(x.name))) {
+      used.add(f.path);
+      artifacts.push({ section: 'viewers', kind: 'dwi', path: f.path, name: f.name,
+        label: /_qced\./i.test(f.name) ? 'Preprocessed DWI' : 'DWI', role: 'dwi', source: 'other', group, primary: true });
+    }
+  }
+  const fibers = files.filter((f) => !used.has(f.path) && FIBER_FILE.test(f.name));
+  if (fibers.length && !ctx.module) {
+    fibers.forEach((f) => used.add(f.path));
+    artifacts.push({ section: 'viewers', kind: 'fibers', path: ctx.path, name: dirName,
+      label: `Fiber tracts in ${group || dirName} (${fibers.length} file(s))`, role: 'fibers', source: 'other', group, primary: true,
+      files: fibers.length <= FIBER_FILES_LISTED ? fibers.map((f) => f.name) : undefined });
+  }
+
   // other tables and images (shallow levels and module folders)
   const rest = files.filter((f) => !used.has(f.path));
   const images = rest.filter((f) => IMAGE.test(f.name));
@@ -242,6 +263,12 @@ export function classifyListing(root: string, ctx: Ctx, entries: DirEntry[], gal
 
   // subfolders
   for (const d of dirs) {
+    if (d.name === 'parameterized_fibers' && !ctx.module) {
+      // not listed (one .vtk per tract, large): opened as a folder in the tract viewer
+      artifacts.push({ section: 'viewers', kind: 'fibers', path: d.path, name: d.name,
+        label: `Parameterized fibers (${rel(root, d.path)})`, role: 'fibers', source: 'other', group: rel(root, d.path), primary: true });
+      continue;
+    }
     if (SKIP_DIRS.test(d.name)) continue;
     const dGroup = rel(root, d.path);
     if (ctx.module) {

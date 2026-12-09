@@ -26,10 +26,17 @@
       </template>
       <template v-slot:body="props">
         <q-tr :props="props" :class="flagged.has(props.row.__i) ? 'qc-flagged' : ''">
-          <q-td v-for="col in props.cols" :key="col.name" :props="props" :title="String(props.row[col.name] ?? '')"
-                :class="cellClass(col.name, props.row[col.name])">
-            {{ col.value }}
-          </q-td>
+          <template v-for="col in props.cols" :key="col.name">
+            <q-td v-if="col.name === ACTION" :props="props" auto-width>
+              <q-btn flat dense round size="sm" color="primary" :icon="rowAction?.icon || 'open_in_new'"
+                     @click.stop="$emit('row-action', table.rows[props.row.__i])">
+                <q-tooltip>{{ rowAction?.label }}</q-tooltip>
+              </q-btn>
+            </q-td>
+            <q-td v-else :props="props" :title="String(props.row[col.name] ?? '')" :class="cellClass(col.name, props.row[col.name])">
+              {{ col.value }}
+            </q-td>
+          </template>
         </q-tr>
       </template>
     </q-table>
@@ -41,6 +48,8 @@ import { defineComponent, PropType, ref, computed } from 'vue';
 import { Table, toNumber } from 'src/utils/table';
 import { flagColumns, flaggedRows, isTrue, formatValue, compareValues, rowMatches } from 'src/qc/parsers';
 
+const ACTION = '__action';
+
 // Sortable table with a column filter, numeric formatting and the rows flagged by outlier columns highlighted.
 export default defineComponent({
   name: 'QcTable',
@@ -49,7 +58,10 @@ export default defineComponent({
     title: { type: String, default: '' },
     rowsPerPage: { type: Number, default: 15 },
     highlightRows: { type: Array as PropType<number[]>, default: () => [] }, // extra flagged rows (e.g. chart marks)
+    // a button on each row, emitting 'row-action' with the row
+    rowAction: { type: Object as PropType<{ label: string; icon?: string } | null>, default: null },
   },
+  emits: ['row-action'],
   setup(props) {
     const filterColumn = ref<string | null>(null);
     const filterExpr = ref<string>('');
@@ -61,7 +73,10 @@ export default defineComponent({
       props.highlightRows.forEach((i) => s.add(i));
       return s;
     });
-    const columns = computed(() => props.table.columns.map((c) => ({
+    const columns = computed(() => [...(props.rowAction ? [{
+      name: ACTION, label: '', field: () => '', align: 'left' as const, sortable: false,
+      sort: (a: string, b: string) => compareValues(a, b), format: (v: string) => v,
+    }] : []), ...props.table.columns.map((c) => ({
       name: c,
       label: c,
       field: (row: Record<string, string>) => row[c],
@@ -69,7 +84,7 @@ export default defineComponent({
       sortable: true,
       sort: (a: string, b: string) => compareValues(a, b),
       format: (v: string) => formatValue(v),
-    })));
+    }))]);
     const columnOptions = computed(() => [{ label: 'All columns', value: null }, ...props.table.columns.map((c) => ({ label: c, value: c }))]);
     const shownRows = computed(() => props.table.rows
       .map((r, i) => ({ ...r, __i: i }))
@@ -78,7 +93,7 @@ export default defineComponent({
       if (flags.value.includes(column)) return isTrue(value) ? 'text-negative text-weight-bold' : 'text-grey-7';
       return toNumber(value) !== null ? 'qc-num' : 'qc-text';
     }
-    return { filterColumn, filterExpr, flaggedOnly, pagination, flags, flagged, columns, columnOptions, shownRows, cellClass };
+    return { ACTION, filterColumn, filterExpr, flaggedOnly, pagination, flags, flagged, columns, columnOptions, shownRows, cellClass };
   },
 });
 </script>

@@ -3,7 +3,7 @@
     <div v-if="title" class="text-subtitle2">{{ title }}</div>
     <div v-if="legend.length" class="qc-legend text-caption">
       <span v-for="l in legend" :key="l.name" class="q-mr-md">
-        <span class="qc-swatch" :style="{ background: l.color, borderRadius: l.round ? '50%' : '2px' }"></span>{{ l.name }}
+        <span class="qc-swatch" :style="{ background: l.color, borderRadius: l.round ? '50%' : '2px', opacity: l.opacity ?? 1 }"></span>{{ l.name }}
       </span>
     </div>
     <svg :width="width" :height="height" class="qc-svg" role="img" :aria-label="title || yLabel">
@@ -17,13 +17,14 @@
         <text :transform="`translate(12,${(m.t + height - m.b) / 2}) rotate(-90)`" text-anchor="middle">{{ yLabel }}</text>
         <line :x1="m.l" :x2="width - m.r" :y1="height - m.b" :y2="height - m.b" class="qc-baseline" />
       </g>
+      <path v-for="(b, bi) in bandPaths" :key="'b' + bi" :d="b.d" :fill="b.color" :fill-opacity="b.opacity" stroke="none" />
       <g v-for="(s, si) in drawn" :key="'s' + si">
         <template v-if="s.bars">
           <rect v-for="b in s.barRects" :key="b.i" :x="b.x" :y="b.y" :width="b.w" :height="b.h" rx="1.5"
                 :fill="b.flag ? flagColor : s.color" />
         </template>
         <path v-else :d="s.path" fill="none" :stroke="s.color" :stroke-width="s.strokeWidth" :stroke-opacity="s.opacity"
-              stroke-linejoin="round" stroke-linecap="round" />
+              :stroke-dasharray="s.dashed ? '5 4' : undefined" stroke-linejoin="round" stroke-linecap="round" />
       </g>
       <g>
         <template v-for="(s, si) in drawn" :key="'m' + si">
@@ -45,6 +46,9 @@
         <span class="qc-swatch" :style="{ background: s.color }"></span>{{ s.name }}: <b>{{ s.value === null ? '–' : fmtValue(s.value) }}</b>
         <span v-if="s.flag" class="text-negative"> (flagged)</span>
       </div>
+      <div v-for="(b, bi) in tipBands" :key="'tb' + bi" class="text-grey-8">
+        <span class="qc-swatch" :style="{ background: b.color, opacity: b.opacity }"></span>{{ b.name }}: {{ b.text }}
+      </div>
       <div v-if="hiddenCount > 0" class="text-grey-7">{{ hiddenCount }} more series (move vertically to pick one)</div>
     </div>
   </div>
@@ -53,7 +57,7 @@
 <script lang="ts">
 import { defineComponent, PropType, ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { Num } from 'src/qc/parsers';
-import { SERIES_COLORS, FLAG_COLOR, MUTED_COLOR, extent, niceTicks, linePath, nearestIndex, formatTick } from 'src/qc/chart';
+import { SERIES_COLORS, FLAG_COLOR, MUTED_COLOR, extent, niceTicks, linePath, nearestIndex, formatTick, areaPath } from 'src/qc/chart';
 import { formatValue } from 'src/qc/parsers';
 
 export interface ChartSeries {
@@ -63,6 +67,16 @@ export interface ChartSeries {
   bars?: boolean;
   color?: string;
   emphasis?: boolean; // drawn on top, always in the tooltip (e.g. the mean of many profiles)
+  dashed?: boolean;
+}
+
+// Shaded range between two curves (e.g. mean -/+ 2 SD), drawn under the series
+export interface ChartBand {
+  name: string;
+  lower: Num[];
+  upper: Num[];
+  color?: string;
+  opacity?: number;
 }
 
 // Line / bar chart with one y axis, flagged points, crosshair and tooltip. With many series (profiles) the lines are
@@ -77,6 +91,7 @@ export default defineComponent({
     xLabel: { type: String, default: '' },
     yLabel: { type: String, default: '' },
     height: { type: Number, default: 200 },
+    bands: { type: Array as PropType<ChartBand[]>, default: () => [] },
   },
   setup(props) {
     const wrap = ref<HTMLElement | null>(null);
@@ -107,7 +122,7 @@ export default defineComponent({
       return { ticks: t.ticks.filter((v) => v >= lo && v <= hi), lo, hi };
     });
     const yTicks = computed(() => {
-      const [lo, hi] = extent(props.series.map((s) => s.values), hasBars.value);
+      const [lo, hi] = extent([...props.series.map((s) => s.values), ...props.bands.flatMap((b) => [b.lower, b.upper])], hasBars.value);
       return niceTicks(lo, hi, Math.max(2, Math.floor(props.height / 45)));
     });
     const sx = (v: number) => {
@@ -128,6 +143,7 @@ export default defineComponent({
         const marks = new Set(s.marks || []);
         return {
           color,
+          dashed: !!s.dashed,
           bars: !!s.bars,
           path: s.bars ? '' : linePath(props.x, s.values, sx, sy),
           strokeWidth: many.value && !s.emphasis && i !== nearSeries.value ? 1 : 2,
@@ -142,6 +158,18 @@ export default defineComponent({
             .map((k) => ({ i: k, x: sx(props.x[k]), y: sy(s.values[k] as number) })),
         };
       });
+    });
+
+    const bandColor = (b: ChartBand) => b.color || SERIES_COLORS[0];
+    const bandPaths = computed(() => props.bands.map((b) => ({
+      d: areaPath(props.x, b.lower, b.upper, sx, sy), color: bandColor(b), opacity: b.opacity ?? 0.15,
+    })));
+    const tipBands = computed(() => {
+      const h = hover.value;
+      if (h === null) return [];
+      return props.bands.map((b) => ({ name: b.name, color: bandColor(b), opacity: b.opacity ?? 0.15,
+        text: b.lower[h] === null || b.upper[h] === null || b.lower[h] === undefined ? '–'
+          : `${formatValue(b.lower[h])} – ${formatValue(b.upper[h])}` }));
     });
 
     function onMove(ev: MouseEvent) {
@@ -188,12 +216,14 @@ export default defineComponent({
         out.push({ name: `${props.series.filter((s) => !s.emphasis).length} profiles`, color: MUTED_COLOR, round: false });
         return out;
       }
-      const out = props.series.length > 1 ? props.series.map((s, i) => ({ name: s.name, color: colorOf(s, i), round: false })) : [];
+      const out: { name: string; color: string; round: boolean; opacity?: number }[] = props.series.length > 1 || props.bands.length
+        ? props.series.map((s, i) => ({ name: s.name, color: colorOf(s, i), round: false })) : [];
+      props.bands.forEach((b) => out.push({ name: b.name, color: bandColor(b), round: false, opacity: Math.min(1, (b.opacity ?? 0.15) * 2) }));
       if (props.series.some((s) => s.marks && s.marks.length)) out.push({ name: 'flagged', color: FLAG_COLOR, round: true });
       return out;
     });
 
-    return { wrap, width, hover, nearSeries, m, xTicks, yTicks, sx, sy, drawn, onMove, tipSeries, hiddenCount, tipStyle,
+    return { wrap, width, hover, nearSeries, m, xTicks, yTicks, sx, sy, drawn, onMove, tipSeries, hiddenCount, tipStyle, bandPaths, tipBands,
       legend, flagColor: FLAG_COLOR, fmt: formatTick, fmtValue: formatValue };
   },
 });
