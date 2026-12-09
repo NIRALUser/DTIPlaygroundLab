@@ -6,7 +6,7 @@ import { SERVER_URL } from 'src/environments';
 
 export const useClientStore = defineStore('apiClient', {
   state: () => ({
-    _client : Client.Create(process.env.DEV? SERVER_URL: '/')
+    _client : Client.Create(import.meta.env.QUASAR_DEV? SERVER_URL: '/')
   }),
   getters: {
     client(state) {

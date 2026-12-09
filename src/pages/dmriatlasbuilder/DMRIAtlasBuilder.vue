@@ -136,7 +136,7 @@ export default defineComponent({
     const $i = useInterval();
     const $n = useGlobalNotification();
     const $g = useGlobalVariables();
-    const isDev = process.env.DEV;
+    const isDev = import.meta.env.QUASAR_DEV;
     const {
       splitterModel,
       hbuild,

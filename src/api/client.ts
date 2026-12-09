@@ -69,7 +69,7 @@ export default class Client {
       return request;
     });
     this.axios.interceptors.response.use(function (response) {
-      // if (process.env.DEV)
+      // if (import.meta.env.QUASAR_DEV)
       console.log('Response', response);
       return response;
     }, function(error) {

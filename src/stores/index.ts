@@ -1,19 +1,13 @@
-import { store } from 'quasar/wrappers'
+import { defineStore } from '#q-app'
 import { createPinia } from 'pinia'
-import { Router } from 'vue-router';
 // import Client from 'src/api/client';
 // import { SERVER_URL } from 'src/environments';
 
 /*
- * When adding new properties to stores, you should also
- * extend the `PiniaCustomProperties` interface.
+ * Quasar CLI already declares the `router` store property (.quasar/pinia.d.ts).
+ * When adding new properties to stores, extend the `PiniaCustomProperties` interface.
  * @see https://pinia.vuejs.org/core-concepts/plugins.html#typing-new-store-properties
  */
-declare module 'pinia' {
-  export interface PiniaCustomProperties {
-    readonly router: Router;
-  }
-}
 
 /*
  * If not building with SSR mode, you can
@@ -24,7 +18,7 @@ declare module 'pinia' {
  * with the Store instance.
  */
 
-export default store((/* { ssrContext } */) => {
+export default defineStore((/* { ssrContext } */) => {
   const pinia = createPinia()
 
   // You can add Pinia plugins here
