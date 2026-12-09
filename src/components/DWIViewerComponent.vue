@@ -1,12 +1,12 @@
 <template>
       <div v-if="imageMeta" class="image-container bg-black"  :style="{ 'width':width+'px', 'height': height+'px'}">
-          <img class="image-ar"   :src="imageUrl"/>
+          <img class="image-ar"   :src="imageUrl ?? undefined"/>
       </div>
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
-import { useDMRIViewer_DWIViewer } from 'src/stores/dmriviewer';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch, type PropType } from 'vue';
+import type { DwiImageMeta } from 'src/api/dwi';
 
 export default defineComponent({
   props: {
@@ -15,7 +15,7 @@ export default defineComponent({
       default: 0,
     },
     imageMeta: {
-      type: Object,
+      type: Object as PropType<DwiImageMeta | null>,
     },
     title: {
       type: String,
@@ -51,7 +51,6 @@ export default defineComponent({
   components: { 
               },
   setup (props) {
-    const $r = useDMRIViewer_DWIViewer();
     const imageUrl = ref<string|null>(null);
     // Backend takes integer min/max (type=int); keep min < max so float-valued images
     // don't collapse to min=max=0.

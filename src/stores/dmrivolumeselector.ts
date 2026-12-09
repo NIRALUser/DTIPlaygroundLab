@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { useClientStore } from './dtiplayground';
+import type { DwiImageMeta } from 'src/api/dwi';
 import { markRaw } from 'vue';
 import { fileSize } from 'src/api/files';
 import { DEFAULT_RULES, ExclusionRules, RunQc, VolumeTarget, loadRunQc, resolveTarget, runRootCandidates } from 'src/qc/exclusion';
@@ -28,9 +29,9 @@ export const useDMRIVolumeSelector_DWIVolumeSelector = defineStore('DWIVolumeSel
     },
     inProgress : false,
     isSuccessful : false,
-    selectedFile: null,
+    selectedFile: null as string | null,
     sliceIndex: 0,
-    imageMeta: null,
+    imageMeta: null as DwiImageMeta | null,
     loading: false,
     pagination: {
       page: 1,

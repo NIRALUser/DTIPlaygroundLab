@@ -88,10 +88,10 @@
                             {{ props.row.b_value.toFixed(1) }}
                           </q-td>
                           <q-td key="gradient">
-                            {{ props.row.gradient.map((x) => parseFloat(x.toFixed(4))) }}
+                            {{ props.row.gradient.map((x: number) => parseFloat(x.toFixed(4))) }}
                           </q-td>
                           <q-td key="nifti_gradient" >
-                            {{ props.row.nifti_gradient.map((x) => parseFloat(x.toFixed(4))) }}
+                            {{ props.row.nifti_gradient.map((x: number) => parseFloat(x.toFixed(4))) }}
                           </q-td>
                           <q-td key="baseline">
                             <q-icon name="checked" color="secondary" v-if="props.row.baseline"/>
@@ -278,7 +278,7 @@
                       v-model.number="slice_index"
                       type="number"
                       label="Slice"
-                      :rules="[val => val < imageMeta.meta.info.sizes[current_slice] || `Max Value of ${imageMeta.meta.info.sizes[current_slice]}`]"
+                      :rules="[(val: number) => val < imageMeta!.meta.info.sizes[current_slice] || `Max Value of ${imageMeta!.meta.info.sizes[current_slice]}`]"
                     ></q-input>
                     </q-item-section>
                   </q-item>
@@ -338,10 +338,11 @@
 <script lang='ts'>
 import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, computed, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useQuasar } from 'quasar';
+import { useQuasar, type QTable } from 'quasar';
 import { useClientStore } from 'src/stores/dtiplayground';
 import { useDMRIVolumeSelector_DWIVolumeSelector } from 'src/stores/dmrivolumeselector';
 import RemoteFileInput from 'src/components/RemoteFileInput.vue';
+import type { DwiImageMeta } from 'src/api/dwi';
 import DWIVolumeSelectorComponent from 'src/components/DWIVolumeSelectorComponent.vue';
 import { useDMRIPrep } from 'src/stores/dmriprep';
 import { DEFAULT_RULES, suggestVolumes, normalizePath, SourceStatus, Suggestion } from 'src/qc/exclusion';
@@ -356,12 +357,11 @@ export default defineComponent({
               },
   setup () {
     // const root = ref<string>('/');
-    const progress = ref(0);
     const $c = useClientStore();
     const $q = useQuasar();
     const $r = useDMRIVolumeSelector_DWIVolumeSelector();
     const $p = useDMRIPrep();
-    const fileDialog = ref(null);
+    const fileDialog = ref<InstanceType<typeof RemoteFileInput> | null>(null);
     const range_holder = ref<any>({min:0, max:10000});
     const { root,
             slices,
@@ -388,7 +388,7 @@ export default defineComponent({
     const currentFilename = ref<string>('_');
     const gradientIndex = ref<number|null>(0);
     const baseurl = ref<string|null>(null);
-    const gradTable = ref(null);
+    const gradTable = ref<QTable | null>(null);
     const sag_check = ref<boolean>(true);
     const cor_check = ref<boolean>(false);
     const axi_check = ref<boolean>(false);
@@ -427,7 +427,7 @@ export default defineComponent({
       output_format: null,
     }
 
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       root.value = ev;
     }
 
@@ -485,7 +485,7 @@ export default defineComponent({
         qcTarget.value = null;
       }
     });
-    function updateSelected(ev) {
+    function updateSelected(ev: number) {
       const copy_selected = selected_images.value;
       if (selected_images.value.includes(ev)) {
         const index = selected_images.value.indexOf(ev);
@@ -493,11 +493,11 @@ export default defineComponent({
       } else {
         copy_selected.push(ev);
       }
-      copy_selected.sort((a, b) => a - b);
+      copy_selected.sort((a: number, b: number) => a - b);
       selected_images.value = copy_selected
       selected_str.value = selected_images.value.toString();
     }
-    function updateSag(ev) {
+    function updateSag(ev: boolean) {
       if (ev) {
         current_slice.value = 0;
         slice_index.value = slices.value.x;
@@ -505,7 +505,7 @@ export default defineComponent({
         axi_check.value = false;
       }
     }
-    function updateCor(ev) {
+    function updateCor(ev: boolean) {
       if (ev) {
         current_slice.value = 1;
         slice_index.value = slices.value.y;
@@ -513,7 +513,7 @@ export default defineComponent({
         axi_check.value = false;
       }
     }
-    function updateAxi(ev) {
+    function updateAxi(ev: boolean) {
       if (ev) {
         current_slice.value = 2;
         slice_index.value = slices.value.z;
@@ -521,7 +521,7 @@ export default defineComponent({
         cor_check.value = false;
       }
     }
-    function updateSlice(ev) {
+    function updateSlice(ev: number) {
       slice_index.value = ev;
     }
     function copyToClipBoard() {
@@ -556,15 +556,16 @@ export default defineComponent({
           return;
         }
         // console.log(res);
-        imageMeta.value = res.data;
+        const meta: DwiImageMeta = res.data;
+        imageMeta.value = meta;
         // console.log(imageMeta.value);
-        currentFilename.value = imageMeta.value.filename.replaceAll('/','_');
+        currentFilename.value = meta.filename.replaceAll('/','_');
         
         inProgress.value = false;
         slices.value = {
-          x:Math.floor(imageMeta.value.meta.info.image_size[0]/2),
-          y:Math.floor(imageMeta.value.meta.info.image_size[1]/2),
-          z:Math.floor(imageMeta.value.meta.info.image_size[2]/2),
+          x:Math.floor(meta.meta.info.image_size[0]/2),
+          y:Math.floor(meta.meta.info.image_size[1]/2),
+          z:Math.floor(meta.meta.info.image_size[2]/2),
           g:0,
         }
         // Seed the slice box from the axis that is currently selected, not always sagittal.

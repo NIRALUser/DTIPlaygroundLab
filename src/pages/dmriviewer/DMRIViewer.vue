@@ -71,7 +71,7 @@ import { defineComponent, defineAsyncComponent, ref, onBeforeMount, onMounted, o
 import { useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
-import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
+import { useGlobalVariables } from 'src/stores/dtiplayground';
 import { useDMRIViewer_TractViewer, useDMRIViewer_DWIViewer } from 'src/stores/dmriviewer';
 import { listDir } from 'src/api/files';
 import { parseViewerQuery, selectTractFiles, splitPath, requestKey, ViewerRequest } from './viewerQuery';
@@ -90,15 +90,10 @@ export default defineComponent({
     const $dwi = useDMRIViewer_DWIViewer();
     const $route = useRoute();
     const tab = ref<string>('viewer-dwi');
-    const $c = useClientStore();
     const $q = useQuasar();
-    const $i = useInterval();
-    const $n = useGlobalNotification();
     const $g = useGlobalVariables();
     const { app, 
             root,
-            status,
-            geometry,
             inProgress , 
             isSuccessful, 
             isFailed } = storeToRefs($r);
@@ -108,10 +103,8 @@ export default defineComponent({
     }
     function dumpParams() {
     }
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       root.value = ev;
-    }
-    function clearImage() {
     }
     watch(app, () => {
       // console.log(app.value);

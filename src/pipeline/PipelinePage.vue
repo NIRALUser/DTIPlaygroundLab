@@ -106,7 +106,7 @@ import { useRouter } from 'vue-router';
 import { findParameterizedFiberDirs, outputDirOf, qcResultsLocation, tractViewerLocation } from './links';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
-import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
+import { useGlobalNotification, useGlobalVariables } from 'src/stores/dtiplayground';
 import type { PipelinePageConfig } from './types';
 
 export default defineComponent({
@@ -127,16 +127,13 @@ export default defineComponent({
     const key = (name: string) => `${prefix}-${name}`;
     const validate = (params: any) => props.config.validate(params);
     const hasRun = ref(false);
-    const $c = useClientStore();
     const $q = useQuasar();
-    const $i = useInterval();
     const $n = useGlobalNotification();
     const $g = useGlobalVariables();
     const { app,
             root, 
             tab,
             splitterModel,
-            status,
             pipeline,
             execution : io,
             inProgress , 
@@ -158,8 +155,8 @@ export default defineComponent({
     function dumpParams() {
       console.log('Pipeline',pipeline.value);
       console.log('Options', io.value);
-      console.log('sessionStorage-Pipeline',JSON.parse(sessionStorage.getItem(key('pipeline'))));
-      console.log('sessionStorage-IO',JSON.parse(sessionStorage.getItem(key('io'))));
+      console.log('sessionStorage-Pipeline',JSON.parse(sessionStorage.getItem(key('pipeline')) ?? 'null'));
+      console.log('sessionStorage-IO',JSON.parse(sessionStorage.getItem(key('io')) ?? 'null'));
     }
     function removeStorage() {
       sessionStorage.clear()
@@ -227,22 +224,22 @@ export default defineComponent({
         tab.value = 'settings';
         return;
       }
-      tab.value = sessionStorage.getItem(key('tab'));
+      tab.value = sessionStorage.getItem(key('tab')) ?? 'settings';
     }
     function loadCachedItemsPipeline() {
       if (!(key('pipeline') in sessionStorage)) return;
-      const cachedParams = JSON.parse(sessionStorage.getItem(key('pipeline')));
+      const cachedParams = JSON.parse(sessionStorage.getItem(key('pipeline')) ?? 'null');
       pipeline.value = cachedParams;
     }
     function loadCachedItemsOptions() {
       if (!(key('io') in sessionStorage)) return;
-      const cachedParams = JSON.parse(sessionStorage.getItem(key('io')));
+      const cachedParams = JSON.parse(sessionStorage.getItem(key('io')) ?? 'null');
       io.value = cachedParams;
     }
     function loadCachedWorkingDir() {
       if (!(key('workingdir') in sessionStorage)) return;
       const cachedParams = sessionStorage.getItem(key('workingdir'));
-      root.value = cachedParams;    
+      if (cachedParams !== null) root.value = cachedParams;    
     }
     function onChanged() {
       saveCacheItemsOptions();
@@ -251,7 +248,7 @@ export default defineComponent({
       // console.log('Pipeline',pipeline.value);
       // console.log('Options',io.value);
     }
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       root.value = ev;
       saveCacheWorkingDir();
     }

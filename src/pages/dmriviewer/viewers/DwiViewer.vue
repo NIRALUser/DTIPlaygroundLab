@@ -42,7 +42,7 @@
                       ]"
                     >
                       <template v-slot:body="props">
-                        <q-tr :props="props" @click="slices.g = props.row.index;onGradientChanged($event)" :class="props.row.index === slices.g ? 'bg-primary text-white' : null">
+                        <q-tr :props="props" @click="slices.g = props.row.index;onGradientChanged()" :class="props.row.index === slices.g ? 'bg-primary text-white' : null">
                           <q-td key="index">
                             {{ props.row.index }}
                           </q-td> 
@@ -50,10 +50,10 @@
                             {{ props.row.b_value.toFixed(1) }}
                           </q-td>
                           <q-td key="gradient">
-                            {{ props.row.gradient.map((x) => parseFloat(x.toFixed(4))) }}
+                            {{ props.row.gradient.map((x: number) => parseFloat(x.toFixed(4))) }}
                           </q-td>
                           <q-td key="nifti_gradient" >
-                            {{ props.row.nifti_gradient.map((x) => parseFloat(x.toFixed(4))) }}
+                            {{ props.row.nifti_gradient.map((x: number) => parseFloat(x.toFixed(4))) }}
                           </q-td>
                           <q-td key="baseline">
                             <q-icon name="checked" color="secondary" v-if="props.row.baseline"/>
@@ -149,11 +149,12 @@
 <script lang='ts'>
 import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useQuasar } from 'quasar';
+import { useQuasar, type QTable } from 'quasar';
 import { useClientStore } from 'src/stores/dtiplayground';
 
 import { useDMRIViewer_DWIViewer } from 'src/stores/dmriviewer';
 import RemoteFileInput from 'src/components/RemoteFileInput.vue';
+import type { DwiImageMeta } from 'src/api/dwi';
 import DWIViewerComponent from 'src/components/DWIViewerComponent.vue';
 
 
@@ -166,14 +167,12 @@ export default defineComponent({
               },
   setup () {
     // const root = ref<string>('/');
-    const progress = ref(0);
     const $c = useClientStore();
     const $q = useQuasar();
     const $r = useDMRIViewer_DWIViewer();
-    const fileDialog = ref(null);
+    const fileDialog = ref<InstanceType<typeof RemoteFileInput> | null>(null);
     // const threshold = ref<any>({min:0, max:10000})
-    const { app, 
-            root,
+    const { root,
             slices,
             image_size,
             threshold,
@@ -181,20 +180,19 @@ export default defineComponent({
             imageMeta,
             pagination,      
             inProgress ,  
-            isSuccessful, 
             selectedFile,
-            pendingFile,
-            isFailed } = storeToRefs($r);
+            pendingFile } = storeToRefs($r);
 
     const currentFilename = ref<string>('_');
     const gradientIndex = ref<number|null>(0);
     const baseurl = ref<string|null>(null);
-    const gradTable = ref(null);
+    const gradTable = ref<QTable | null>(null);
 
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       root.value = ev;
     }
     function onGradientChanged() {
+      if (!imageMeta.value) return;
       threshold.value = {
         min: imageMeta.value.meta.info.volume_display_ranges[slices.value.g][0],
         max: imageMeta.value.meta.info.volume_display_ranges[slices.value.g][1],
@@ -203,7 +201,7 @@ export default defineComponent({
       pagination.value.page = pageIndex;
       gradTable.value?.setPagination(pagination.value);
     }
-    async function loadImage(nv) {
+    async function loadImage(nv: string | null) {
       // console.log(nv);
       if(nv) {
         inProgress.value = true;
@@ -215,20 +213,21 @@ export default defineComponent({
           return;
         }
         // console.log(res);
-        imageMeta.value = res.data;
+        const meta: DwiImageMeta = res.data;
+        imageMeta.value = meta;
         // console.log(imageMeta.value);
-        currentFilename.value = imageMeta.value.filename.replaceAll('/','_');
+        currentFilename.value = meta.filename.replaceAll('/','_');
         
         inProgress.value = false;
         slices.value = {
-          x:Math.floor(imageMeta.value.meta.info.image_size[0]/2),
-          y:Math.floor(imageMeta.value.meta.info.image_size[1]/2),
-          z:Math.floor(imageMeta.value.meta.info.image_size[2]/2),
+          x:Math.floor(meta.meta.info.image_size[0]/2),
+          y:Math.floor(meta.meta.info.image_size[1]/2),
+          z:Math.floor(meta.meta.info.image_size[2]/2),
           g:0,
         }
         threshold.value = {
-          min: imageMeta.value.meta.info.volume_display_ranges[slices.value.g][0],
-          max: imageMeta.value.meta.info.volume_display_ranges[slices.value.g][1],
+          min: meta.meta.info.volume_display_ranges[slices.value.g][0],
+          max: meta.meta.info.volume_display_ranges[slices.value.g][1],
         }
       }
     }

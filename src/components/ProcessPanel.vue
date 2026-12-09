@@ -52,7 +52,7 @@
 
 <script lang="ts">
 import { defineComponent, ref, watch, onMounted, onUnmounted } from 'vue';
-import { useQuasar } from 'quasar';
+import { useQuasar, type QTableColumn } from 'quasar';
 import { useClientStore } from 'src/stores/dtiplayground';
 import { ServerProcess, waitForProcessGone } from 'src/api/client';
 
@@ -81,7 +81,7 @@ export default defineComponent({
     let timer: ReturnType<typeof setInterval> | null = null;
     let unmounted = false;
 
-    const columns = [
+    const columns: QTableColumn[] = [
       { name: 'pid', label: 'PID', field: 'pid', align: 'left', sortable: true },
       { name: 'name', label: 'Name (execution id)', field: 'name', align: 'left', sortable: true },
       { name: 'actions', label: '', field: 'pid', align: 'right' },

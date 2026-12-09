@@ -33,8 +33,7 @@
 <script lang='ts'>
 import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useQuasar } from 'quasar';
-import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
+import { useGlobalVariables } from 'src/stores/dtiplayground';
 import { useDMRIVolumeSelector_DWIVolumeSelector } from 'src/stores/dmrivolumeselector';
 import DwiVolumeSelector from './viewers/DwiVolumeSelector.vue';
 
@@ -45,28 +44,19 @@ export default defineComponent({
   setup () {
     const $r = useDMRIVolumeSelector_DWIVolumeSelector();
     const tab = ref<string>('volume-selector-dwi');
-    const $c = useClientStore();
-    const $q = useQuasar();
-    const $i = useInterval();
-    const $n = useGlobalNotification();
     const $g = useGlobalVariables();
     const { app, 
             root,
-            status,
-            geometry,
             inProgress , 
-            isSuccessful, 
-            isFailed } = storeToRefs($r);
+            isSuccessful } = storeToRefs($r);
 
     function removeStorage() {
       sessionStorage.clear()
     }
     function dumpParams() {
     }
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       root.value = ev;
-    }
-    function clearImage() {
     }
     watch(app, () => {
       // console.log(app.value);
@@ -85,7 +75,6 @@ export default defineComponent({
     return {
       inProgress,
       isSuccessful,
-      isFailed,
       onChangedDir,
       removeStorage,
       dumpParams,

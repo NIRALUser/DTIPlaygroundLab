@@ -23,7 +23,7 @@
             </template>
         </q-input>
         <q-select v-model="background" dense map-options  emit-value :options="backgroundOptions" label="Background Color"/>
-        <q-select v-if="geometry" v-model="colorBy" dense map-options  emit-value :options="geometry.colorByOptions" label="Color By"/>
+        <q-select v-if="geometry" v-model="colorBy" dense map-options  emit-value :options="colorByOptions" label="Color By"/>
         <q-select v-if="geometry" v-model="representation" dense map-options  emit-value :options="geometry.representationList" label="Representation"/>
         <q-select v-if="geometry" v-model="colorPreset" dense map-options options-dense emit-value :options="geometry.colorPresets" label="Color Preset"/>
         <q-select v-if="geometry" v-model="component" dense map-options  emit-value :options="geometry.componentOptionList" label="Component"/>
@@ -60,10 +60,9 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { defineComponent, ref, computed, onBeforeMount, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
-import { useClientStore } from 'src/stores/dtiplayground';
 
 // No static vtk.js import here: the store loads geometry.ts (vtk.js) when the view is created.
 import { GEOMETRY_EXTENSIONS } from 'src/components/legacyVtk';
@@ -80,16 +79,10 @@ export default defineComponent({
   },
   components: { RemoteFileSelectDialog },
   setup () {
-    const root = ref<string>('/');
     const progress = ref(0);
-    // const container = ref<any>();
-    const $c = useClientStore();
     const $q = useQuasar();
     const $r = useDMRIViewer_TractViewer();
-    const { app, 
-            status,
-            userParams,
-            localFile,
+    const { localFile,
             url,
             serverFolder,
             serverFiles,
@@ -101,10 +94,14 @@ export default defineComponent({
             colorPreset,
             component,
             geometry,
-            opacity,
-            inProgress , 
-            isSuccessful, 
-            isFailed } = storeToRefs($r);
+            opacity } = storeToRefs($r);
+    // Until a file is loaded the geometry has no colour-by options; offer the solid colour so the
+    // select shows its label instead of the raw value ':'.
+    const SOLID_COLOR_OPTIONS = [{ value: ':', label: 'Solid color' }];
+    const colorByOptions = computed(() => {
+      const options = geometry.value?.colorByOptions;
+      return options && options.length > 0 ? options : SOLID_COLOR_OPTIONS;
+    });
 
     function progressCallback(progressEvent: any) {
         if (progressEvent.lengthComputable) {
@@ -156,7 +153,7 @@ export default defineComponent({
       if (!url.value) return;
       await runLoad(() => $r.loadFromUrl(progressCallback));
     }
-    const serverDialog = ref<any>(null);
+    const serverDialog = ref<InstanceType<typeof RemoteFileSelectDialog> | null>(null);
     function openServerDialog() {
       serverDialog.value?.openModal();
     }
@@ -240,7 +237,7 @@ export default defineComponent({
           return;
         }
       }
-      rootcontainer.appendChild(container.value);
+      if (rootcontainer && container.value) rootcontainer.appendChild(container.value);
       await openPending();
     });
     onUnmounted(() => {
@@ -255,6 +252,7 @@ export default defineComponent({
       geometry,
       component,
       colorBy,
+      colorByOptions,
       opacity,
       progress,
       localFile,

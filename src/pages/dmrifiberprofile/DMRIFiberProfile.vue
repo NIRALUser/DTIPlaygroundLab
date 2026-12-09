@@ -3,7 +3,7 @@
     <template #settings-extra="{ root, disable, onChanged, onChangedDir }">
       <RemoteFileSelectDialog ref="batchDialog" directory :root="root"
                               v-on:changed-dir="onChangedDir"
-                              @update:modelValue="(files) => onBatchFolderSelected(files, onChanged)"/>
+                              @update:modelValue="(files: any[]) => onBatchFolderSelected(files, onChanged)"/>
       <q-item dense>
         <q-item-section>
           <div>

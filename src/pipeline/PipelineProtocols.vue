@@ -126,7 +126,7 @@
                                                <q-item-section @click.stop="moveDown(i)" side >
                                                 <q-icon clickable color="white" name="keyboard_arrow_down" />
                                                </q-item-section>
-                                               <q-item-section @click.stop="onDeleteModule(i)" side>
+                                               <q-item-section @click.stop="onDeleteModule()" side>
                                                 <q-icon color="red" name="delete_outline" />
                                                </q-item-section>
                                            </template>
@@ -169,6 +169,7 @@ import ConfirmDialog from 'src/components/ConfirmDialog.vue';
 import AutoForm from 'src/components/AutoForm.vue';
 import type { PipelinePageConfig } from './types';
 import { VueDraggable } from 'vue-draggable-plus';
+import type { QInput } from 'quasar';
 
 export default defineComponent({
   props: {
@@ -204,32 +205,28 @@ export default defineComponent({
     const splitterModel = ref(70);
     const $r = props.config.useStore();
     const currentIndexKey = `${props.config.storagePrefix}-currentIndex`;
-    const currentIndex = ref<number | null>(Number(sessionStorage.getItem(currentIndexKey) || null));
+    const currentIndex = ref<number>(Number(sessionStorage.getItem(currentIndexKey) || null));
     const template = ref<any | null>(null);
     const confirmed = ref<boolean>(false);
-    const localFile = ref<string | null>(null);
+    const localFile = ref<FileList | null>(null);
     const selectedFiles = ref<any[]>([]);
-    const fileDialog = ref(null);
-    const fileInput = ref(null);
-    const confirmDialogDelete = ref(null);
+    const fileDialog = ref<InstanceType<typeof RemoteFileSelectDialog> | null>(null);
+    const fileInput = ref<QInput | null>(null);
+    const confirmDialogDelete = ref<InstanceType<typeof ConfirmDialog> | null>(null);
     const { app, 
             pipeline,
             execution,
-            inProgress , 
-            isSuccessful, 
-            logText, 
-            progressMessage, 
-            isFailed } = storeToRefs($r);
+            progressMessage } = storeToRefs($r);
 
-    async function openProtocolFile(file) {
+    async function openProtocolFile(file: File) {
       if (!file) return;
       const reader = new FileReader();
       reader.addEventListener('load', async (ev) => {
         localFile.value = null;
         let data;
         try {
-          data = JSON.parse(ev.target.result);
-        } catch (e) {
+          data = JSON.parse(String(ev.target?.result));
+        } catch (e: any) {
           progressMessage.value = {message: `Could not parse protocol file ${file.name}: ${e.message}`, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};
           return;
         }
@@ -244,7 +241,7 @@ export default defineComponent({
       });
       await reader.readAsText(file);
     }
-   function clearContent(ev) {
+   function clearContent(ev: Event) {
         $r.clearProtocols();
         onChanged(ev);
     }
@@ -261,9 +258,9 @@ export default defineComponent({
     }
 
     function openFile() {
-        fileInput.value.$el.click();
+        fileInput.value?.$el.click();
     }
-    function moveUp(idx) {
+    function moveUp(idx: number) {
         if (idx === 0) return;
         const [ from, to ] = [ idx, idx - 1];
         const newarr = moveArrayElement(pipeline.value, from, to);
@@ -271,13 +268,13 @@ export default defineComponent({
         onChanged();
         currentIndex.value = currentIndex.value - 1;
     }
-    function deleteModule(idx) {
+    function deleteModule(idx: number) {
         const new_pipeline = pipeline.value.filter((x,i) => i!==idx);
         pipeline.value = new_pipeline;
         currentIndex.value = Math.max(0,Math.min(pipeline.value.length - 1, currentIndex.value));
         onChanged();
     }
-    function moveDown(idx) {
+    function moveDown(idx: number) {
         if (idx === pipeline.value.length -1) return;
         const [ from, to ] = [ idx, idx + 1];
         
@@ -288,12 +285,12 @@ export default defineComponent({
         
     }
     function onDeleteModule() {
-        confirmDialogDelete.value.openModal();
+        confirmDialogDelete.value?.openModal();
     }
-    function onChanged(ev) {
+    function onChanged(ev?: unknown) {
         ctx.emit('changedParam', ev);
     }
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
         ctx.emit('changed-dir', ev);
     }
     watch(confirmed, () => {
@@ -306,13 +303,13 @@ export default defineComponent({
         if(!nv) return;
         openProtocolFile(nv[0])
     });
-    function handleClone(elm) {
+    function handleClone(elm: any) {
       const cloned = JSON.parse(JSON.stringify(elm));
       return cloned;
     }
     // Module dropped into the pipeline (cloned from the module lists): `clonedData` is the element
     // vue-draggable-plus inserted into `pipeline`; replace it by a module with default values.
-    async function onPipelineAdded(ev) {
+    async function onPipelineAdded(ev: any) {
       const elm = ev.clonedData;
       if (!elm) return;
       const data = await $r.getTemplate(elm.name);
@@ -333,10 +330,10 @@ export default defineComponent({
       onChanged();
     }
     // Module reordered within the pipeline by drag and drop: keep it selected.
-    function onPipelineMoved(ev) {
+    function onPipelineMoved(ev: any) {
       currentIndex.value = ev.newDraggableIndex ?? ev.newIndex;
     }
-    async function onDoubleClick(name) {
+    async function onDoubleClick(name: string) {
         if (props.disable) return;
         const data = await $r.getTemplate(name);
         if (!data) return; // getTemplate already reported the error
@@ -348,16 +345,16 @@ export default defineComponent({
         onChanged();
     }
     watch(currentIndex, () => {
-        sessionStorage.setItem(currentIndexKey,currentIndex.value);
+        sessionStorage.setItem(currentIndexKey, String(currentIndex.value));
     });
     // Keep the selection inside the list when it shrinks (Clear, Open, delete), otherwise
     // the details panel would index past the end.
     watch(() => pipeline.value.length, (len) => {
-        if (currentIndex.value === null || currentIndex.value >= len) {
+        if (currentIndex.value >= len) {
             currentIndex.value = Math.max(0, len - 1);
         }
     });
-    async function showProtocol(idx) {
+    async function showProtocol(idx: number) {
         currentIndex.value = idx;
     }
     onMounted(async () => {

@@ -11,14 +11,14 @@
 
 <script lang="ts">
 
-import { defineComponent, onMounted, ref, computed, watch, reactive } from 'vue';
+import { defineComponent, onMounted, ref, computed, watch, reactive, type PropType } from 'vue';
 import RemoteFileSelectDialog from 'src/components/RemoteFileSelectDialog.vue';
 import { ParentNameFromPath } from 'src/utils';
 
 export default defineComponent({
   props: { 
     modelValue: {
-      type: String,
+      type: String as PropType<string | null>,
       required: false,
       default: null
     },
@@ -50,7 +50,7 @@ export default defineComponent({
   components: { RemoteFileSelectDialog  },
   setup (props, ctx) {
     const selectedFiles = reactive<any>({val: []});
-    const fileDialog = ref(null);
+    const fileDialog = ref<InstanceType<typeof RemoteFileSelectDialog> | null>(null);
     const singleFile = reactive<any>({val: props.modelValue});
     const rootDir = ref<string>(props.root);
     const root_computed = computed(() => props.root);
@@ -92,13 +92,13 @@ export default defineComponent({
           // const name = tmp[tmp.length-1];
           // in multiple mode the value is a comma-separated list: use the first path
           const firstPath = singleFile.val.split(',')[0].trim();
-          const [ parent, name ] = ParentNameFromPath(firstPath);
+          const [ parent ] = ParentNameFromPath(firstPath);
           rootDir.value = parent;          
         }
       }
-      fileDialog.value.openModal();
+      fileDialog.value?.openModal();
     }
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       rootDir.value = ev;
       ctx.emit('changed-dir', ev);
     }

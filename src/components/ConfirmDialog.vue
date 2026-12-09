@@ -31,8 +31,7 @@ export default defineComponent({
   emits: ['update:modelValue'],
   setup (props, ctx) {
     const isOpen = ref(false);
-    const text = ref<string>();
-    function closeModal(save) { 
+    function closeModal(save: boolean) {
       if (save) {
         ctx.emit('update:modelValue', true);
       } else {

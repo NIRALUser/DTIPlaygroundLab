@@ -55,7 +55,7 @@ export default defineComponent({
     // show all rows (no pagination controls)
     const pagination = { rowsPerPage: 0 };
     // rows have no unique field (e.g. greedy scale levels), so key by position
-    function rowKey(row) {
+    function rowKey(row: any) {
       return table.val ? table.val.rows.indexOf(row) : -1;
     }
     watch(model_computed, (nv) => {

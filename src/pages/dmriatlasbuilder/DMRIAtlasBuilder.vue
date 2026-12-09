@@ -119,8 +119,8 @@ import LogText from 'src/components/LogText.vue';
 import { qcResultsLocation } from 'src/pipeline/links';
 import { atlasOutputDir } from './links';
 import { storeToRefs } from 'pinia';
-import { useQuasar } from 'quasar';
-import { useClientStore, useInterval,useGlobalNotification , useGlobalVariables } from 'src/stores/dtiplayground';
+import { useQuasar, type QInput } from 'quasar';
+import { useGlobalNotification, useGlobalVariables } from 'src/stores/dtiplayground';
 import { useDMRIAtlas } from 'src/stores/dmriatlasbuilder';
 import { hbuildFromQtree, convertABParameters } from './convert';
 import { validateAtlasParams } from './validation';
@@ -136,9 +136,7 @@ export default defineComponent({
   setup () {
     const $r = useDMRIAtlas();
     const hasRun = ref(false);
-    const $c = useClientStore();
     const $q = useQuasar();
-    const $i = useInterval();
     const $n = useGlobalNotification();
     const $g = useGlobalVariables();
     const isDev = import.meta.env.QUASAR_DEV;
@@ -155,7 +153,6 @@ export default defineComponent({
     } = storeToRefs($r);
     const { 
             app, 
-            status, 
             inProgress : running, 
             isSuccessful: success, 
             logText: logtext, 
@@ -163,9 +160,9 @@ export default defineComponent({
             progressMessage : message, 
             isFailed: failed 
     } = storeToRefs($r);
-    const fileInput = ref(null);
+    const fileInput = ref<QInput | null>(null);
     const localFile = ref<any>(null);
-    const currentLoadingType = ref<string>(null);
+    const currentLoadingType = ref<string | null>(null);
 
     // Returns false (and notifies) when the application template could not be loaded.
     function loadRemoteTemplates(): boolean {
@@ -178,18 +175,18 @@ export default defineComponent({
       return true;
     }
     function loadDefaultParameters() {
-      const res = {};
-      lodash.forIn(template.value.parameter_groups, (v, k) => {
-        const pairs = v.parameters.map((x) => ([x.name, x.value]));
+      const res: Record<string, Record<string, any>> = {};
+      lodash.forIn(template.value.parameter_groups, (v: any, k: string) => {
+        const pairs = v.parameters.map((x: any) => ([x.name, x.value]));
         res[k] = lodash.fromPairs(pairs);
       });
       parameters.value = res;
       greedy.value = template_greedy.value.table
     }
-    function loadParameters(params) {
-      const res = {};
-      lodash.forIn(template.value.parameter_groups, (v, k) => {
-        const pairs = v.parameters.map((x) => ([x.name, x.value]));
+    function loadParameters(params: Record<string, any>) {
+      const res: Record<string, Record<string, any>> = {};
+      lodash.forIn(template.value.parameter_groups, (v: any, k: string) => {
+        const pairs = v.parameters.map((x: any) => ([x.name, x.value]));
         res[k] = lodash.fromPairs(pairs);
         lodash.forIn(params, (val, key) => {
           if (key in res[k]) {
@@ -241,22 +238,22 @@ export default defineComponent({
       navigator.clipboard.writeText(execution_command.value);
       $q.notify({message: 'Execution command copied to Clipboard', timeout: 1000, color : 'green'});
     }
-    async function openParamsFile(file) {
+    async function openParamsFile(file: File) {
       if (!file) return;
       const reader = new FileReader();
       reader.addEventListener('load', (ev) => {
-        const data = JSON.parse(ev.target.result);
+        const data = JSON.parse(String(ev.target?.result));
         loadParameters(data);
         localFile.value = null;
         $q.notify({message: 'Parameter file loaded', timeout: 1000, color : 'green'});
       });
       await reader.readAsText(file);
     }
-    async function openGreedyFile(file) {
+    async function openGreedyFile(file: File) {
       if (!file) return;
       const reader = new FileReader();
       reader.addEventListener('load', (ev) => {
-        const data = JSON.parse(ev.target.result);
+        const data = JSON.parse(String(ev.target?.result));
         greedy.value = data;
         localFile.value = null;
         $q.notify({message: 'Greedy parameter file loaded', timeout: 1000, color : 'green'});
@@ -280,11 +277,11 @@ export default defineComponent({
     }
     function loadParams() {
       currentLoadingType.value = 'params';
-      fileInput.value.$el.click();
+      fileInput.value?.$el.click();
     }
     function loadGreedy() {
       currentLoadingType.value = 'greedy';
-      fileInput.value.$el.click();
+      fileInput.value?.$el.click();
     }
     function saveParams() {
       const clone = JSON.parse(JSON.stringify(parameters.value));
@@ -298,7 +295,7 @@ export default defineComponent({
       const s = JSON.stringify(data, null, 2);
       download("greedy.json",s);
     }
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       root.value = ev;
     }
     async function abort() {
@@ -317,8 +314,6 @@ export default defineComponent({
         await openParamsFile(file);
       } else if (currentLoadingType.value === 'greedy') {
         await openGreedyFile(file);
-      } else {
-
       }
     });
     watch(tab, () => {

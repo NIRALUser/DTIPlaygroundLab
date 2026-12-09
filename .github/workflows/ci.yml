@@ -14,8 +14,8 @@ jobs:
       - run: npm ci
       - name: Lint (errors fail, warnings are reported)
         run: npm run lint
-      - name: Type check
-        run: npx tsc --noEmit -p .
+      - name: Type check (vue-tsc, .ts and .vue)
+        run: npm run typecheck
       - name: Unit tests
         run: npm test
       - name: Build

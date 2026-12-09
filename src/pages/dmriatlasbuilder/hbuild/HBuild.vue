@@ -51,7 +51,7 @@
                                 <q-tooltip>
                                   Remove Node
                                 </q-tooltip>
-                                <q-icon class="hover"  v-if="prop.node.parent_id | !disable" color="red" name="delete" @click="onDeleteNode(prop.node)"></q-icon>
+                                <q-icon class="hover"  v-if="prop.node.parent_id && !disable" color="red" name="delete" @click="onDeleteNode(prop.node)"></q-icon>
                               </div>
                               <div>
                                 <q-chip class="q-mt-none" text-color="white" :color="prop.node.files.length > 0 ? 'primary':'red'" dense v-if="prop.node.children.length === 0">{{prop.node.files.length}}</q-chip>
@@ -80,8 +80,7 @@ import PromptDialog from 'src/components/PromptDialog.vue';
 import ConfirmDialog from 'src/components/ConfirmDialog.vue';
 import { flattenQtree, hbuildFromQtree, qtreeFromHbuild, isUniqueLabel, isUniqueNode } from '../convert';
 import HBuildFiles from './HBuildFiles.vue';
-import { useQuasar } from 'quasar';
-import { useClientStore } from 'src/stores/dtiplayground.ts';
+import { useQuasar, type QInput, type QTree } from 'quasar';
 
 export default defineComponent({
   props: {
@@ -110,13 +109,12 @@ export default defineComponent({
   },
 
   setup (props, ctx) {
-    const client_store = useClientStore();
     const selectedNode = ref<any>(null);
     const selectedFiles = ref<any[]>([]);
     const localFile = ref<any>(null);
-    const newname = ref<string | null>(null);
+    const newname = ref<string>('');
     const confirmed = ref<boolean>(false);
-    const nodes = reactive<any[]>({val:[{
+    const nodes = reactive<{ val: any[] }>({val:[{
                                       id: 'root',
                                       parent_id: null,
                                       label: 'FinalAtlas',
@@ -125,35 +123,34 @@ export default defineComponent({
                                       children: []
                                   }]});
     const currentNode = ref<any>(null);
-    const fileDialog = ref(null);
-    const promptDialog = ref(null);
-    const confirmDialogDelete = ref(null);
-    const dataQTree = ref(null);
-    const fileInput = ref(null);
-    const nodeFiles = ref<any[]>([]);
+    const fileDialog = ref<InstanceType<typeof RemoteFileSelectDialog> | null>(null);
+    const promptDialog = ref<InstanceType<typeof PromptDialog> | null>(null);
+    const confirmDialogDelete = ref<InstanceType<typeof ConfirmDialog> | null>(null);
+    const dataQTree = ref<QTree | null>(null);
+    const fileInput = ref<QInput | null>(null);
     const model_computed = computed(()=> props.modelValue);
     const $q = useQuasar();
 
     function onDev() {
     }
-    async function openTreeFile(file) {
+    async function openTreeFile(file: File) {
       if (!file) return;
       const reader = new FileReader();
       reader.addEventListener('load', (ev) => {
-        const hbuild = JSON.parse(ev.target.result);
+        const hbuild = JSON.parse(String(ev.target?.result));
         nodes.val[0] = qtreeFromHbuild(hbuild);
         localFile.value = null;
         currentNode.value = nodes.val[0];
-        dataQTree.value.expandAll();
+        dataQTree.value?.expandAll();
         $q.notify({message: 'Input (h-hbuild) parameter file loaded', timeout: 1000, color : 'green'});
       });
       await reader.readAsText(file);
     }
-    function onAddFiles(node) {
+    function onAddFiles(node: any) {
       currentNode.value = node;
-      fileDialog.value.openModal();
+      fileDialog.value?.openModal();
     }
-    function onAddNode(node) {
+    function onAddNode(node: any) {
       const newId = `${node.id}.child${getUUID().slice(0,8)}`;
       const newLabel = `Subject-${getUUID().slice(0,8)}`;
       const newNode = {
@@ -172,15 +169,15 @@ export default defineComponent({
     // nodes the pending rename / delete dialogs act on
     let renameTarget: any = null;
     let deleteTarget: any = null;
-    function onEditNode(node) {
+    function onEditNode(node: any) {
       currentNode.value = node;
       renameTarget = node;
-      promptDialog.value.openModal(node.label);
+      promptDialog.value?.openModal(node.label);
     }
-    function onDeleteNode(node) {
+    function onDeleteNode(node: any) {
       deleteTarget = node;
       confirmed.value = false;
-      confirmDialogDelete.value.openModal();
+      confirmDialogDelete.value?.openModal();
     }
     watch(model_computed, (nv) => {
       nodes.val = nv;
@@ -194,19 +191,18 @@ export default defineComponent({
       if(nv) {
         deleteNode(deleteTarget || currentNode.value);
         deleteTarget = null;
-      } else {
       }
     });
-    function deleteNode(node) {
+    function deleteNode(node: any) {
       if (!node || !node.parent_id) return;
-      const parent_node = dataQTree.value.getNodeByKey(node.parent_id);
+      const parent_node = dataQTree.value?.getNodeByKey(node.parent_id);
       if (!parent_node) return;
       // clear the selection if the deleted subtree contains the current node
       const current = currentNode.value;
-      if (current && flattenQtree(node).some((x) => x.id === current.id)) {
+      if (current && flattenQtree(node).some((x: any) => x.id === current.id)) {
         currentNode.value = null;
       }
-      parent_node.children = parent_node.children.filter((x) => x.id !== node.id)
+      parent_node.children = parent_node.children.filter((x: any) => x.id !== node.id)
     }
     function newTree() {
       nodes.val[0] =    {
@@ -220,23 +216,23 @@ export default defineComponent({
       currentNode.value = nodes.val[0];
     }
     function loadTree() {
-      fileInput.value.$el.click();
+      fileInput.value?.$el.click();
     }
     function saveTree() {
       const tree = hbuildFromQtree(nodes.val[0]);
       const hbuild = JSON.stringify(tree, null, 2);
       download("h-build.json",hbuild);
     }
-    function removeFileFromNode(ev) {
+    function removeFileFromNode(ev: { id: string, file: string }) {
       const { id, file } = ev;
-      const node = dataQTree.value.getNodeByKey(id);
-      node.files = node.files.filter((x) => x !== file );
+      const node = dataQTree.value?.getNodeByKey(id);
+      if (!node) return;
+      node.files = node.files.filter((x: string) => x !== file );
     }
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       ctx.emit('changed-dir', ev);
     }
     watch(nodes, () => {
-      const text = JSON.stringify(nodes.val, null, 2);
       ctx.emit('update:modelValue', nodes.val);
       ctx.emit('changed-param', nodes.val);
     });
@@ -245,7 +241,7 @@ export default defineComponent({
       openTreeFile(nv[0]);
     });
     // PromptDialog emits 'submit' on every OK, so the same name entered twice is handled too.
-    function onRename(nv) {
+    function onRename(nv: string | null | undefined) {
       const node = renameTarget || currentNode.value;
       renameTarget = null;
       if (!node || nv == null) return;
@@ -273,12 +269,12 @@ export default defineComponent({
     watch(selectedFiles, (nv) => {
       if (!currentNode.value) return;
       if (currentNode.value.files == null) currentNode.value.files = [];
-      currentNode.value.files.push(...nv.map((x) => x.path));
+      currentNode.value.files.push(...nv.map((x: any) => x.path));
       currentNode.value.files = lodash.uniq(currentNode.value.files);
     });
     watch(selectedNode, (nv, ov) => {
       if (!nv) selectedNode.value = ov;
-      currentNode.value = dataQTree.value.getNodeByKey(selectedNode.value);
+      currentNode.value = dataQTree.value?.getNodeByKey(selectedNode.value);
     });
     onMounted(async () => {
       if (props.modelValue.length > 0) {
@@ -286,7 +282,7 @@ export default defineComponent({
       } else {
         newTree();
       }
-      dataQTree.value.expandAll();
+      dataQTree.value?.expandAll();
       currentNode.value = nodes.val[0];
     });
     return {

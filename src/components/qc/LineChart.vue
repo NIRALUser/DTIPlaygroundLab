@@ -86,7 +86,7 @@ export default defineComponent({
   props: {
     x: { type: Array as PropType<number[]>, required: true },
     series: { type: Array as PropType<ChartSeries[]>, required: true },
-    xInfo: { type: Array as PropType<string[]>, default: null }, // extra text per x position in the tooltip
+    xInfo: { type: Array as PropType<string[] | null>, default: null }, // extra text per x position in the tooltip
     title: { type: String, default: '' },
     xLabel: { type: String, default: '' },
     yLabel: { type: String, default: '' },
@@ -212,7 +212,7 @@ export default defineComponent({
     });
     const legend = computed(() => {
       if (many.value) {
-        const out = props.series.filter((s) => s.emphasis).map((s) => ({ name: s.name, color: '#191919', round: false }));
+        const out: { name: string; color: string; round: boolean; opacity?: number }[] = props.series.filter((s) => s.emphasis).map((s) => ({ name: s.name, color: '#191919', round: false }));
         out.push({ name: `${props.series.filter((s) => !s.emphasis).length} profiles`, color: MUTED_COLOR, round: false });
         return out;
       }

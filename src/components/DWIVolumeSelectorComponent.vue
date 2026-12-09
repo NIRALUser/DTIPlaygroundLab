@@ -24,9 +24,9 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, computed, watch } from 'vue';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, computed, watch, type PropType } from 'vue';
 import lodash from 'lodash';
-import { useDMRIVolumeSelector_DWIVolumeSelector } from 'src/stores/dmrivolumeselector';
+import type { DwiImageMeta } from 'src/api/dwi';
 
 export default defineComponent({
 props: {
@@ -35,7 +35,7 @@ modelValue: {
   default: 0,
 },
 imageMeta: {
-  type: Object,
+  type: Object as PropType<DwiImageMeta | null>,
 },
 title: {
   type: String,
@@ -77,7 +77,6 @@ suggested: {
 components: { 
           },
 setup (props, ctx) {
-const $r = useDMRIVolumeSelector_DWIVolumeSelector();
 const image_computed = computed(() => props.imageMeta);
 const slice_computed = computed(() => props.sliceIndex);
 const number_col = computed(() => props.num_col);
@@ -103,7 +102,7 @@ function integerRange(min: number, max: number) {
 }
 
 function displayRange(index: number) {
-  const range = props.imageMeta.meta.info.volume_display_ranges[index];
+  const range = props.imageMeta!.meta.info.volume_display_ranges[index];
   return integerRange(range[0], range[1]);
 }
 
@@ -115,7 +114,7 @@ function thresholdFor(index: number) {
 function imageUrl(index: number) {
   const t = thresholdFor(index);
   const [min, max] = integerRange(t.min, t.max);
-  return `${props.baseUrl}/${props.imageMeta.filename.replaceAll('/','_')}/${index}/${props.axisIndex}/${slice_computed.value}?min=${min}&max=${max}`;
+  return `${props.baseUrl}/${props.imageMeta!.filename.replaceAll('/','_')}/${index}/${props.axisIndex}/${slice_computed.value}?min=${min}&max=${max}`;
 }
 
 function populateTable() {

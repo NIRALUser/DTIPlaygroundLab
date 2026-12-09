@@ -40,7 +40,7 @@ import { storeToRefs } from 'pinia';
 import Router from '../router';
 import BaseMenu from 'components/BaseMenu.vue';
 import GlobalNotification from 'components/GlobalNotification.vue';
-import { APP_TITLE } from 'src/environments.ts';
+import { APP_TITLE } from 'src/environments';
 import { useGlobalNotification, useGlobalVariables } from 'src/stores/dtiplayground';
 
 const linksList = [

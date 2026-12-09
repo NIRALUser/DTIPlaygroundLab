@@ -55,7 +55,7 @@ export default defineComponent({
     }
     const rows = ref<any[]>([]);
 
-    function buildRows(obj) {
+    function buildRows(obj: Record<string, any> | null | undefined) {
       rows.value = Object.entries(obj || {}).map(([key, value]) => ({ key, value }));
     }
 

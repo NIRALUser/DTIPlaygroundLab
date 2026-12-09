@@ -106,15 +106,29 @@ function download(route: Route, path: string) {
     body: route.request().method() === 'HEAD' ? '' : bytes });
 }
 
+// Answers one request instead of the default mock (see MockApi.override).
+export type MockHandler = (route: Route, url: URL) => unknown;
+
 export interface MockApi {
   // API requests nothing here answers (answered 501): a test fails on them unless it allows them.
   unhandled: string[];
   // every API request (method and path), for debugging
   requests: string[];
+  // Per-test override: answer `method path` (path below /api/v1, e.g. '/files/get-readme') with handler. Later
+  // overrides of the same request replace earlier ones. Call it before the page makes the request.
+  override(method: string, path: string, handler: MockHandler): void;
+  // Override shortcut: answer `GET path` with the backend's HTTP 500 error envelope.
+  failWith(path: string, msg: string): void;
 }
 
 export async function installMockApi(page: Page): Promise<MockApi> {
-  const state: MockApi = { unhandled: [], requests: [] };
+  const overrides = new Map<string, MockHandler>();
+  const state: MockApi = {
+    unhandled: [],
+    requests: [],
+    override(method, path, handler) { overrides.set(`${method.toUpperCase()} ${path}`, handler); },
+    failWith(path, msg) { overrides.set(`GET ${path}`, (route) => fail(route, msg)); },
+  };
   await page.route('**/api/v1/**', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -122,6 +136,8 @@ export async function installMockApi(page: Page): Promise<MockApi> {
     const path = url.pathname.replace(/^.*?\/api\/v1/, '');
     const q = (k: string) => url.searchParams.get(k) ?? '';
     state.requests.push(`${method} ${path}`);
+    const override = overrides.get(`${method} ${path}`);
+    if (override) return override(route, url);
 
     if (method === 'GET' || method === 'HEAD') {
       switch (path) {

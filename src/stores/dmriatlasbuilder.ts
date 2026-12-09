@@ -6,26 +6,26 @@ import { getUUID } from 'src/utils';
 
 export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
   state: () => ({
-    app: null,
-    client: {},
+    app: null as any, // application template (YAML from the server)
+    client: {} as any,
     inProgress : false,
     isSuccessful : false,
     isFailed: false,
     logFilePath : '',
     lastLogLine : 0,
     logText: '',
-    status: {},
+    status: {} as any,
     outputDir: '',
     progressMessage: {} as any,
     executionId: getUUID(),
     execution_command: 'dmriatlas build-dir <output directory>',
     // Data 
     splitterModel: 50,
-    hbuild: [],
-    parameters: null,
-    greedy: null,
-    template: null,
-    template_greedy: null,
+    hbuild: [] as any[], // q-tree nodes of the build hierarchy
+    parameters: null as Record<string, Record<string, any>> | null, // parameter group -> name -> value
+    greedy: null as any, // greedy parameter table
+    template: null as any,
+    template_greedy: null as any,
     tab: 'hbuild',
     root: '$HOME',
   }),

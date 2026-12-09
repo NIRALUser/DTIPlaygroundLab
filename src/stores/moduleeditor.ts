@@ -6,7 +6,7 @@ export const useModuleEditor= defineStore('ModuleEditor', {
     app: null as any,
     tab: 'editor',
     client: {},
-    currentCode: null,
+    currentCode: null as string | null,
     splitter1: 20,
     splitter2: 99,
     currentLanguage: 'python',

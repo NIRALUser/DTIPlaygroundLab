@@ -15,7 +15,7 @@
           </template>
           <template v-else-if="isFailed">
             <q-icon name="highlight_off" class="q-ma-xs"
-              size="sm" :color="hasRun ? 'red' : 'transparent'"/>
+              size="sm" color="red"/>
           </template>
           <template v-else>
             <q-icon name="highlight_off" class="q-ma-xs"
@@ -96,8 +96,7 @@
 <script lang='ts'>
 import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useQuasar } from 'quasar';
-import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
+import { useClientStore, useGlobalNotification, useGlobalVariables } from 'src/stores/dtiplayground';
 import { useModuleEditor } from 'src/stores/moduleeditor';
 import CodeEditor  from 'src/components/CodeEditor.vue';
 import RemoteFileNavigator from 'src/components/RemoteFileNavigator.vue';
@@ -113,16 +112,12 @@ export default defineComponent({
   setup () {
     const $r = useModuleEditor();
     // const tab = ref<string>('editor');
-    const url = ref<string | null>(null);
     const commands = ref<any[]>([]);
     const $c = useClientStore();
-    const $q = useQuasar();
-    const $i = useInterval();
     const $n = useGlobalNotification();
     const $g = useGlobalVariables();
     const { app, 
             tab,
-            status,
             splitter1,
             splitter2,
             inProgress,
@@ -138,10 +133,10 @@ export default defineComponent({
     }
     function dumpParams() {
     }
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       currentDir.value = ev;
     }
-    async function onFileOpen(filename) {
+    async function onFileOpen(filename: string) {
       console.log(filename);
       const client = await $c.client;
       try {

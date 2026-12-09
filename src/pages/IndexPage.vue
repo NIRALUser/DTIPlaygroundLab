@@ -100,7 +100,7 @@ export default defineComponent({
   setup () {
     const $g = useGlobalVariables();
     const router = useRouter();
-    function pushTo(href) {
+    function pushTo(href: string) {
       console.log(href);
       router.push(href);
     }

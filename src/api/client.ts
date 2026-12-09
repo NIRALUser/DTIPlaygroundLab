@@ -117,7 +117,7 @@ export default class Client {
   }
 
   // Image loading
-  async loadImageAsCache(filename: string): Promise<any[]> {
+  async loadImageAsCache(filename: string): Promise<any> {
     const payload = { params: { filename, key: 'dwi' }};
     return this.axios.get('/api/v1/files/load', payload).then((r) => {
       return r.data;
@@ -126,7 +126,7 @@ export default class Client {
     });
   }
   // DWI browsing
-  async getSliceFromDWI(grad_idx: number, axis_idx: number, slice_idx: number): Promise<any[]> {
+  async getSliceFromDWI(grad_idx: number, axis_idx: number, slice_idx: number): Promise<any> {
     return this.axios.get(`/api/v1/dwi/${grad_idx}/${axis_idx}/${slice_idx}`).then((r) => {
       return r.data;
     }).catch((e) =>{
@@ -135,7 +135,7 @@ export default class Client {
   }
 
   // API file browser
-  async listFiles(rootdir: string): Promise<any[]> {
+  async listFiles(rootdir: string): Promise<any> {
     const payload = { params: { root_dir: rootdir }}
     return this.axios.get('/api/v1/files', payload).then((r) => {
       return r.data;

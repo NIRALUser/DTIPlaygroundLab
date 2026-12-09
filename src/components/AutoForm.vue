@@ -50,7 +50,7 @@
                                     <template v-slot:option="{ itemProps, opt }">
                                       <q-item v-bind="itemProps">
                                         <q-item-section>
-                                          <q-item-label v-html="opt.caption" />
+                                          <q-item-label><span v-html="opt.caption" /></q-item-label>
                                         </q-item-section>
                                         <q-tooltip>{{opt.description}}</q-tooltip>
                                       </q-item>
@@ -141,8 +141,8 @@ import { conditionCheck, conditionMatches } from 'src/utils';
 import RemoteFileInput from 'src/components/RemoteFileInput.vue';
 import StringDictionaryEditor from 'src/components/StringDictionaryEditor.vue';
 
-function paramType(from): string {
-  const typemap = {
+function paramType(from: string): string {
+  const typemap: Record<string, string> = {
     'number' : 'number',
     'float' : 'number',
     'integer' : 'number',
@@ -252,11 +252,11 @@ export default defineComponent({
     function onDev() {
       console.log(parameters.val);
     }
-    function onChangedDir(ev) {
+    function onChangedDir(ev: string) {
       ctx.emit('changed-dir', ev);
     }
     // Keep a select option only if all of its `if:` conditions hold (same rules as field-level `if:`).
-    function filterCanidates(all_params, options) {
+    function filterCanidates(all_params: Record<string, any>, options: any[]) {
       return lodash.filter(options, (opt: any) => !(opt && typeof opt === 'object' && 'if' in opt) || conditionCheck(all_params, opt.if));
     }
 

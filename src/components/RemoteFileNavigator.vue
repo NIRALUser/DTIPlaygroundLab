@@ -74,9 +74,13 @@
 
 import { defineComponent, onMounted, ref, computed, watch } from 'vue';
 import { useQuasar } from 'quasar';
-import { useClientStore } from 'src/stores/dtiplayground.ts';
+import { useClientStore } from 'src/stores/dtiplayground';
+import type { DirEntry } from 'src/api/files';
 import lodash from 'lodash';
 import { VueDraggable } from 'vue-draggable-plus';
+
+// An entry of /api/v1/files (is_real is false for the '..' entry).
+type RemoteFile = DirEntry & { is_real?: boolean, [key: string]: any };
 
 export default defineComponent({
   props: {
@@ -119,9 +123,9 @@ export default defineComponent({
   setup (props, ctx) {
     const $c = useClientStore();
     const $q = useQuasar();
-    const files = ref<any[]>([]);
+    const files = ref<RemoteFile[]>([]);
     const currentRoot = ref<string>(props.root);
-    const selectedFiles = ref<any[]>([]);
+    const selectedFiles = ref<RemoteFile[]>([]);
     const errorMessage = ref<string | null>(null);
     const root_computed = computed(() => props.root);
     let requestCounter = 0;
@@ -141,15 +145,15 @@ export default defineComponent({
       return files.value.filter((f) => f.is_dir || exts.some((ext) => String(f.name).toLowerCase().endsWith(ext)));
     });
 
-    function isSelectable(file) {
+    function isSelectable(file: RemoteFile) {
       if (!file.is_real) return false;
       return props.directory ? !!file.is_dir : !file.is_dir;
     }
 
-    async function loadDir (rootdir, emitChange) {
+    async function loadDir (rootdir: string, emitChange: boolean) {
       const reqId = ++requestCounter;
       pendingRoot = rootdir;
-      let resp;
+      let resp: any;
       try {
         const client = await $c.client;
         resp = await client.listFiles(rootdir);
@@ -173,16 +177,16 @@ export default defineComponent({
         ctx.emit('update:root', currentRoot.value);
       }
     }
-    function changeRoot (rootdir) {
+    function changeRoot (rootdir: string) {
       return loadDir(rootdir, true);
     }
-    function onFileSelected (ev, file) {
+    function onFileSelected (_ev: Event, file: RemoteFile) {
       selectedFiles.value = [];
       if (!isSelectable(file)) return;
 
       selectedFiles.value.push(file);
     }
-    function addSelection(ev, file) {
+    function addSelection(_ev: Event, file: RemoteFile) {
       if (!props.multiple) return
       if (!isSelectable(file)) return;
       // toggle: ctrl/meta-click on a selected entry deselects it
@@ -192,11 +196,11 @@ export default defineComponent({
         selectedFiles.value = selectedFiles.value.concat(file);
       }
     }
-    function addSelectionUntil(ev, file) {
+    function addSelectionUntil(ev: Event, file: RemoteFile) {
       if (!props.multiple) return;
       ev.preventDefault();
       const list = visibleFiles.value;
-      let flist: any[] = [];
+      let flist: RemoteFile[] = [];
       const previousIndex = selectedFiles.value.length > 0
         ? list.findIndex((x) => x.path === selectedFiles.value[selectedFiles.value.length - 1].path)
         : -1;

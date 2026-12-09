@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { useClientStore } from './dtiplayground';
+import type { DwiImageMeta } from 'src/api/dwi';
 // geometry.ts (and with it vtk.js) is loaded on demand in initializeTractView; legacyVtk.ts has no vtk.js.
 import { baseName } from 'src/components/legacyVtk';
 import { fileUrl } from 'src/api/files';
@@ -112,10 +113,10 @@ export const useDMRIViewer_DWIViewer = defineStore('DWIViewerStore', {
     threshold: {min:0, max:10000},
     inProgress : false,
     isSuccessful : false,
-    selectedFile: null,
+    selectedFile: null as string | null,
     pendingFile: null as string | null, // image to open from a page link (DMRIViewer query), consumed by DwiViewer
     sliceIndex: 0,
-    imageMeta: null,
+    imageMeta: null as DwiImageMeta | null,
     loading: false,
     pagination: {
       page: 1,

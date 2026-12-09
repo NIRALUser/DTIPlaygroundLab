@@ -40,7 +40,7 @@ export default defineComponent({
   components: { },
   setup (props, ctx) {
     const data = ref<any[]>([]);
-    function deleteItem(node_id, file) {
+    function deleteItem(node_id: string, file: string) {
       ctx.emit('fileRemoved', { id: node_id, file });
     }
     return { 

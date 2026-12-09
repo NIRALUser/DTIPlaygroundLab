@@ -32,7 +32,7 @@ export default defineComponent({
   setup (props, ctx) {
     const isOpen = ref(false);
     const text = ref<string>();
-    function closeModal(save) {
+    function closeModal(save: boolean) {
       if (save) {
         ctx.emit('update:modelValue', text.value);
         // fired on every OK, even if the text equals the current model value
@@ -40,7 +40,7 @@ export default defineComponent({
       }
       isOpen.value = false;
     }
-    function openModal(content) {
+    function openModal(content?: string) {
       isOpen.value = true;
       text.value = content;
     }

@@ -21,6 +21,12 @@ test('tract viewer tab loads the vtk.js chunk', async ({ page, errors }) => {
   expect(scripts.some((s) => /geometry/i.test(s)), `lazy chunks loaded: ${scripts.join(', ')}`).toBe(true);
   // (the render window and its WebGL canvas are only made when a file is loaded)
   if (await failed.isVisible()) test.info().annotations.push({ type: 'note', description: 'the tract viewer could not start' });
+  else {
+    // before a file is loaded, "Color By" shows the solid colour option, not its raw value ':'
+    const colorBy = page.locator('.q-select').filter({ hasText: 'Color By' });
+    await expect(colorBy).toContainText('Solid color');
+    await expect(colorBy.locator('.q-field__native')).not.toHaveText(':');
+  }
 
   // back to the DWI tab
   await page.getByRole('tab', { name: /DWI Viewer/ }).click();
