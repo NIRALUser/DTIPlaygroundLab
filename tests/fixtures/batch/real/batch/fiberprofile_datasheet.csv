@@ -1,0 +1,6 @@
+id,DTI
+sub-9007_ses-60mo,/data/studyA/dwi_60mo/BIDS/derivatives/dmriprep/sub-9007/ses-60mo/dwi/sub-9007_ses-60mo/sub-9007_ses-60mo_dwi_DTI.nrrd
+sub-9008_ses-60mo,/data/studyA/dwi_60mo/BIDS/derivatives/dmriprep/sub-9008/ses-60mo/dwi/sub-9008_ses-60mo/sub-9008_ses-60mo_dwi_DTI.nrrd
+sub-9017_ses-60mo,/data/studyA/dwi_60mo/BIDS/derivatives/dmriprep/sub-9017/ses-60mo/dwi/sub-9017_ses-60mo/sub-9017_ses-60mo_dwi_DTI.nrrd
+sub-9018_ses-60mo,/data/studyA/dwi_60mo/BIDS/derivatives/dmriprep/sub-9018/ses-60mo/dwi/sub-9018_ses-60mo/sub-9018_ses-60mo_dwi_DTI.nrrd
+sub-9044_ses-60mo,/data/studyA/dwi_60mo/BIDS/derivatives/dmriprep/sub-9044/ses-60mo/dwi/sub-9044_ses-60mo/sub-9044_ses-60mo_dwi_DTI.nrrd

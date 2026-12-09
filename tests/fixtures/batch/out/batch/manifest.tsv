@@ -1,0 +1,6 @@
+id	subject	session	output_dir	protocol	output_file_base	image_1	image_2	overrides
+sub-01_ses-1_acq-AP	01	1	sub-01/ses-1/dwi/sub-01_ses-1_acq-AP	/p/dir79.yml		/bids/sub-01/ses-1/dwi/sub-01_ses-1_acq-AP_dwi.nii.gz		
+sub-02_ses-1_dir-PA+AP	02	1	sub-02/ses-1/dwi/sub-02_ses-1_dir-PA+AP	/p/pair.yml	sub-02_ses-1_dir-PA+AP_dwi	/bids/sub-02/ses-1/dwi/sub-02_ses-1_dir-AP_dwi.nii.gz	/bids/sub-02/ses-1/dwi/sub-02_ses-1_dir-PA_dwi.nii.gz	"{""SUSCEPTIBILITY_Correct"": {""phaseEncodingAxis"": 1, ""phaseEncodingValue"": 0.0512}}"
+sub-03	03		sub-03/dwi/sub-03	/p/dir79.yml		/bids/sub-03/dwi/sub-03_dwi.nii.gz		
+sub-04	04		sub-04/dwi/sub-04	/p/dir79.yml		/bids/sub-04/dwi/sub-04_dwi.nii.gz		
+sub-05	05		sub-05/dwi/sub-05	/p/dir79.yml		/bids/sub-05/dwi/sub-05_dwi.nii.gz		

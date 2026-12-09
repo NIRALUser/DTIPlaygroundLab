@@ -1,0 +1,6 @@
+id	state	started	finished	seconds	host	slurm_job_id	error	output_dir
+sub-9007_ses-60mo	done	2026-10-14T06:13:50	2026-10-16T06:39:20	174330	node01.cluster.example	4852448		sub-9007/ses-60mo/dwi/sub-9007_ses-60mo
+sub-9008_ses-60mo	done	2026-10-14T05:32:32	2026-10-15T03:51:39	80346	node04.cluster.example	4850320		sub-9008/ses-60mo/dwi/sub-9008_ses-60mo
+sub-9017_ses-60mo	done	2026-10-14T06:13:49	2026-10-15T05:04:41	82251	node05.cluster.example	4852457		sub-9017/ses-60mo/dwi/sub-9017_ses-60mo
+sub-9018_ses-60mo	failed	2026-10-14T06:13:49	2026-10-15T00:15:24	64894	node05.cluster.example	4852458	pipeline failed (see log.txt)	sub-9018/ses-60mo/dwi/sub-9018_ses-60mo
+sub-9044_ses-60mo	failed	2026-10-14T05:33:35	2026-10-15T21:48:27	144891	node03.cluster.example	4850313	pipeline failed (see log.txt)	sub-9044/ses-60mo/dwi/sub-9044_ses-60mo

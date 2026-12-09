@@ -1,0 +1,10 @@
+state: done
+settings_hash: a1b2c3d4e5f60718
+inputs_hash: '0011223344556677'
+started: '2026-12-01T10:00:00'
+host: node12
+pid: 4242
+slurm_job_id: '777001'
+finished: '2026-12-01T11:30:05'
+seconds: 5405
+exit_code: 0

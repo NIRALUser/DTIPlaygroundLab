@@ -1,0 +1,3 @@
+id	state	started	finished	seconds	host	slurm_job_id	error	output_dir
+sub-01_ses-1_acq-AP	outdated	2026-12-01T10:00:00	2026-12-01T11:30:05	5405	node12	777001		sub-01/ses-1/dwi/sub-01_ses-1_acq-AP
+sub-03	interrupted	2026-12-01T10:00:00			node12	777003		sub-03/dwi/sub-03

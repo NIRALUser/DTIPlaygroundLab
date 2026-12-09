@@ -1,0 +1,8 @@
+config_dir: /home/user/.niral-dti
+command:
+- /opt/conda/envs/dmriplayground_latest/bin/python3
+- /opt/conda/envs/dmriplayground_latest/bin/dmriprep.py
+source: bids
+bids_dir: /data/studyA/dwi_60mo/readyForQC/BIDS
+dmriprep_version: 0.8.25
+created: '2026-10-29T10:21:16'

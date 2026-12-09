@@ -1,0 +1,8 @@
+config_dir: /home/u/.niral-dti
+command:
+- /env/bin/python
+- /env/bin/dmriprep.py
+source: bids
+bids_dir: /bids
+dmriprep_version: 0.9.16
+created: '2026-12-01T09:00:00'

@@ -1,0 +1,2 @@
+dataset sub-9017_ses-60mo on node05.cluster.example
+/opt/conda/envs/dmriplayground_latest/lib/python3.10/site-packages/dtiplayground/dmri/preprocessing/qc_metrics.py:215: RuntimeWarning: All-NaN slice encountered

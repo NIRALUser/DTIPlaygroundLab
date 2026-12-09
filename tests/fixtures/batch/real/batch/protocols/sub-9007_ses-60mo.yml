@@ -1,0 +1,96 @@
+io:
+  baseline_threshold: '13'
+  input_image_1: null
+  input_image_2: null
+  no_output_image: false
+  num_threads: '5'
+  output_directory: null
+  output_filename_base: null
+  output_format: nrrd
+pipeline:
+- - SLICE_Check
+  - options:
+      overwrite: false
+      skip: false
+      write_image: false
+    protocol:
+      bSubregionalCheck: false
+      checkTimes: 0
+      correlationDeviationThresholdbaseline: '4'
+      correlationDeviationThresholdgradient: '4'
+      headSkipSlicePercentage: 0.15
+      quadFit: true
+      subregionalCheckRelaxationFactor: 1.1
+      tailSkipSlicePercentage: '0.1'
+- - INTERLACE_Check
+  - options:
+      overwrite: false
+      skip: false
+      write_image: false
+    protocol:
+      correlationDeviationBaseline: '3'
+      correlationDeviationGradient: 3
+      correlationThresholdBaseline: '0.9'
+      correlationThresholdGradient: '0.7'
+      rotationThreshold: '1.0'
+      translationThreshold: '2.0'
+- - SUSCEPTIBILITY_Correct
+  - options:
+      overwrite: false
+      skip: false
+      write_image: false
+    protocol:
+      configurationFilePath: /home/user/.niral-dti/dmriprep-0.5.7/parameters/fsl/fsl_regb02b0.cnf
+      phaseEncodingAxis: 1
+      phaseEncodingValue: 0.094522
+- - EDDYMOTION_Correct
+  - options:
+      overwrite: false
+      skip: false
+      write_image: false
+    protocol:
+      dataIsShelled: true
+      estimateMoveBySusceptibility: true
+      interpolateBadData: true
+      qcReport: false
+- - BRAIN_Tractography
+  - options:
+      overwrite: false
+      skip: false
+      write_image: false
+    protocol:
+      dilationRadius: 2
+      displacementFieldFile: null
+      longTractsThreshold: 100
+      method: tensor
+      minPeakSeparationAngle: 25
+      referenceTractFile: null
+      relativePeakThreshold: 0.9
+      removeLongTracts: false
+      removeShortTracts: true
+      shOrder: '4'
+      shortTractsThreshold: '60'
+      singleTract: false
+      stoppingCriterionThreshold: '0.2'
+      thresholdLow: '0.25'
+      thresholdUp: '1.0'
+      vtk42: false
+      whiteMatterMaskThreshold: manual
+- - DTI_Estimate
+  - options:
+      overwrite: false
+      skip: false
+      write_image: false
+    protocol:
+      correctionMethod: nearest
+      method: dtiestim
+      optimizationMethod: wls
+- - QC_Report
+  - options:
+      overwrite: false
+      skip: false
+      write_image: false
+    protocol:
+      generateCSV: true
+      generatePDF: false
+version: 0.5.7
