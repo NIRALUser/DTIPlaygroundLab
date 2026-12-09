@@ -35,7 +35,7 @@ export default defineComponent({
   props: {
     modelValue: {
       type: Object,
-      default: {}
+      default: () => ({})
     },
     disable: {
       type: Boolean,
@@ -58,10 +58,10 @@ export default defineComponent({
     function rowKey(row) {
       return table.val ? table.val.rows.indexOf(row) : -1;
     }
-    watch(model_computed, (nv, ov) => {
+    watch(model_computed, (nv) => {
       table.val = nv;
     });
-    watch(table, (nv, ov) => {
+    watch(table, () => {
       ctx.emit('update:modelValue', table.val);
       ctx.emit('changedParam', table.val);
     });

@@ -24,9 +24,8 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, computed, watch } from 'vue';
 import lodash from 'lodash';
-import { storeToRefs } from 'pinia';
 import { useDMRIVolumeSelector_DWIVolumeSelector } from 'src/stores/dmrivolumeselector';
 
 export default defineComponent({
@@ -90,7 +89,7 @@ const thresholds = ref<Record<number, {min: number, max: number}>>({});
 watch(() => props.imageMeta?.filename, () => {
   thresholds.value = {};
 });
-watch(image_computed, (nv_ov) => {
+watch(image_computed, () => {
   populateTable();
 });
 
@@ -147,7 +146,7 @@ function labelColor(index: number): string {
 function singleImageThresh(event: any, index: number) {
   thresholds.value = { ...thresholds.value, [index]: { min: event.min, max: event.max } };
 }
-watch(number_col, (nv, ov) => {
+watch(number_col, () => {
   populateTable();
 });
 onBeforeMount(async () => {

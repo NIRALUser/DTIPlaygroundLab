@@ -15,7 +15,7 @@
 
 <script lang="ts">
 
-import { defineComponent, onMounted, watch, watchEffect } from 'vue';
+import { defineComponent, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useGlobalVariables } from 'src/stores/dtiplayground';
 
@@ -97,7 +97,7 @@ const linksList = [
 export default defineComponent({
   props: [],
   components: { },
-  setup (props, ctx) {
+  setup () {
     const $g = useGlobalVariables();
     const router = useRouter();
     function pushTo(href) {

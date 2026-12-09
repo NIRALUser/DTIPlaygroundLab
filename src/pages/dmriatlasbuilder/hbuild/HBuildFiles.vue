@@ -20,13 +20,13 @@
 
 <script lang='ts'>
 
-import { defineComponent, ref, onMounted, watchEffect, computed, watch } from 'vue';
+import { defineComponent, ref } from 'vue';
 
 export default defineComponent({
   props: {
     modelValue: {
       type: Object,
-      default: {}
+      default: () => ({})
     },
     hidden: {
       type: Boolean,

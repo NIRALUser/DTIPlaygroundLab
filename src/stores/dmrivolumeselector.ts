@@ -1,8 +1,5 @@
-import { defineStore, storeToRefs } from 'pinia';
-import { useInterval, useClientStore, useGlobalNotification } from './dtiplayground';
-import lodash from 'lodash';
-import { Geometry } from 'src/components/geometry';
-import vtkURLExtract from '@kitware/vtk.js/Common/Core/URLExtract';
+import { defineStore } from 'pinia';
+import { useClientStore } from './dtiplayground';
 import { markRaw } from 'vue';
 import { fileSize } from 'src/api/files';
 import { DEFAULT_RULES, ExclusionRules, RunQc, VolumeTarget, loadRunQc, resolveTarget, runRootCandidates } from 'src/qc/exclusion';
@@ -53,7 +50,7 @@ export const useDMRIVolumeSelector_DWIVolumeSelector = defineStore('DWIVolumeSel
     async initialize() {
       if (this.app) return;   
     },
-    async getSliceFromDWI(grad_idx,axis_idx,slice_idx) {
+    async getSliceFromDWI(grad_idx: number, axis_idx: number, slice_idx: number) {
       try {
         const $c = useClientStore();
         const client = await $c.client;
@@ -66,7 +63,7 @@ export const useDMRIVolumeSelector_DWIVolumeSelector = defineStore('DWIVolumeSel
     // The backend keeps a single DWI cache (filecache['dwi']), so requests are serialised
     // (they reach the backend in order) and superseded ones are skipped.
     // Returns the response, null if superseded by a newer call, or undefined on failure.
-    async loadImageAsCache(filename) {
+    async loadImageAsCache(filename: string) {
       const requestId = ++cacheRequestId;
       cachePending += 1;
       this.loading = true;

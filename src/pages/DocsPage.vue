@@ -39,7 +39,7 @@ import "github-markdown-css";
 import { showdownSanitizeExtensions } from 'src/utils/sanitize';
 
 export default defineComponent({
-  setup (props, ctx) {
+  setup () {
     const $c = useClientStore();
     const $g = useGlobalVariables();
     const readme = ref<string>('');

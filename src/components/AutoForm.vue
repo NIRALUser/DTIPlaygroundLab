@@ -13,7 +13,7 @@
                           </q-tooltip>
                       </div>
                     </template>
-                    <template :disable="disable" v-else-if="paramType(param.type) === 'string'">
+                    <template v-else-if="paramType(param.type) === 'string'">
                       <div class="row">
                           <div class="col-12">
                             <q-input :disable="disable || param.disabled || !conditionCheck(parameters.val, param.disable_if)" dense  :label="param.caption"  type="text" v-model="parameters.val[param.name]"/>
@@ -33,7 +33,7 @@
                           </q-tooltip>
                       </div>
                     </template>
-                    <template :disable="disable" v-else-if="paramType(param.type) === 'array'">
+                    <template v-else-if="paramType(param.type) === 'array'">
                       <div class="row">
                           <div class="col-12">
                             <q-input :disable="disable || param.disabled || !conditionCheck(parameters.val, param.disable_if)" dense  :label="param.caption"  type="text" v-model="parameters.val[param.name]"/>
@@ -47,7 +47,7 @@
                       <div class="row">
                         <div class="col-12">
                            <q-select :disable="disable || param.disabled || !conditionCheck(parameters.val, param.disable_if)" map-options emit-value option-label="caption" dense :label="param.caption" :options="filterCanidates(parameters.val, param.candidates)"  v-model="parameters.val[param.name]">
-                                    <template v-slot:option="{ itemProps, opt, selected, toggleOption }">
+                                    <template v-slot:option="{ itemProps, opt }">
                                       <q-item v-bind="itemProps">
                                         <q-item-section>
                                           <q-item-label v-html="opt.caption" />
@@ -240,16 +240,16 @@ export default defineComponent({
       const parts = String(v).split(',').map((x) => x.trim()).filter((x) => x !== '');
       return parts.every((x) => /^\d+$/.test(x)) || 'Only non-negative whole numbers separated by commas';
     }
-    watch(parameters, (nv, ov) => {
+    watch(parameters, (nv) => {
       // Fixing a value re-triggers this watcher, which then emits the corrected parameters.
       if (normalizeIndexLists() || reconcileSelects()) return;
       ctx.emit('update:modelValue', nv.val);
       ctx.emit('changedParam', nv.val);
     });
-    watch(model_computed,(nv,ov) => {
+    watch(model_computed,(nv) => {
       parameters.val = nv;
     });
-    function onDev(ev) {
+    function onDev() {
       console.log(parameters.val);
     }
     function onChangedDir(ev) {
@@ -260,7 +260,7 @@ export default defineComponent({
       return lodash.filter(options, (opt: any) => !(opt && typeof opt === 'object' && 'if' in opt) || conditionCheck(all_params, opt.if));
     }
 
-    watch(currentTemplate, (nv, ov) => {
+    watch(currentTemplate, () => {
       console.log(parameters.val);
       parameters.val = props.modelValue;
     });

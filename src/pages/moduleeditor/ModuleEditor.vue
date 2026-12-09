@@ -94,8 +94,7 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
-import lodash from 'lodash';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
 import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
@@ -110,7 +109,7 @@ export default defineComponent({
                 CodeEditor,
                 RemoteFileNavigator,
               },
-  setup (props, ctx) {
+  setup () {
     const $r = useModuleEditor();
     // const tab = ref<string>('editor');
     const url = ref<string | null>(null);
@@ -133,10 +132,10 @@ export default defineComponent({
             isSuccessful, 
             isFailed } = storeToRefs($r);
 
-    function removeStorage(ev) {
+    function removeStorage() {
       sessionStorage.clear()
     }
-    function dumpParams(ev) {
+    function dumpParams() {
     }
     function onChangedDir(ev) {
       currentDir.value = ev;
@@ -162,21 +161,21 @@ export default defineComponent({
         $n.notify({message: 'Failed to load the text file', color:'red', timeout:1000});
       }
     }
-    watch(isMarkdown, (nv, ov) => {
+    watch(isMarkdown, (nv) => {
       if(nv) {
         splitter2.value = 50;
       } else {
         splitter2.value = 99;
       }
     });
-    watch(splitter2, (nv) => {
+    watch(splitter2, () => {
     });
-    watch(currentDir, (nv, ov) => {
+    watch(currentDir, () => {
     });
-    watch(app, (nv, ov) => {
+    watch(app, () => {
       console.log(app.value);
     });
-    watch(tab, (nv, ov) => {
+    watch(tab, () => {
       sessionStorage.setItem('moduleeditor-tab', tab.value);
     });
     onBeforeMount(async () => {

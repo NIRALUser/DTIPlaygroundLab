@@ -19,7 +19,7 @@ export function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function moveArrayElement(arr, from, to) {
+export function moveArrayElement(arr: any[], from: number, to: number) {
     const element = arr.splice(from,1)[0];
     arr.splice(to, 0, element);
     return arr;   
@@ -101,7 +101,7 @@ export function convertLocal(date: string) {
 export function arrayToObject(arr: any[]) {
   if (!arr || arr.length < 1) return {};
   const outObject: any = {};
-  lodash.each(arr, (v, i) => {
+  lodash.each(arr, (v) => {
     outObject[v.key] = v.value;
   });
   return outObject;
@@ -143,7 +143,7 @@ export function urlB64ToUint8Array(base64String: string): any {
 }
 
 export function download(filename: string, text: string) {
-  var element = document.createElement('a');
+  const element = document.createElement('a');
   element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(text));
   element.setAttribute('download', filename);
 

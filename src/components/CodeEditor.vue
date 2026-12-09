@@ -3,7 +3,7 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, computed, watch } from 'vue';
 
 import { PrismEditor } from 'vue-prism-editor';
 import 'vue-prism-editor/dist/prismeditor.min.css';
@@ -47,10 +47,10 @@ export default defineComponent({
       if (props.lang) return highlight(code, languages[props.lang]);
       else return code;
     }
-    watch(model_updated, (nv,ov) =>{
+    watch(model_updated, (nv) =>{
       code.value = nv;
     });
-    watch(code, (nv, ov)=> {
+    watch(code, ()=> {
       ctx.emit('update:modelValue', code.value);
     });
     onBeforeMount(async () => {

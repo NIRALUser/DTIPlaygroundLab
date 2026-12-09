@@ -35,11 +35,9 @@
 </template>
 <script lang="ts">
 
-import { defineComponent, onMounted, watchEffect, ref } from 'vue';
-import store from '../stores';
+import { defineComponent, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import Router from '../router';
-import { useQuasar } from 'quasar';
 import BaseMenu from 'components/BaseMenu.vue';
 import GlobalNotification from 'components/GlobalNotification.vue';
 import { APP_TITLE } from 'src/environments.ts';
@@ -129,7 +127,7 @@ const linksList = [
 export default defineComponent({
   props: [],
   components: { BaseMenu, GlobalNotification },
-  setup(props, ctx) {
+  setup() {
     const leftDrawerOpen = ref(false);
     const $n = useGlobalNotification();
     const $g = useGlobalVariables();

@@ -147,13 +147,12 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
-import lodash from 'lodash';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
-import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
+import { useClientStore } from 'src/stores/dtiplayground';
 
-import { useDMRIViewer_TractViewer, useDMRIViewer_DWIViewer } from 'src/stores/dmriviewer';
+import { useDMRIViewer_DWIViewer } from 'src/stores/dmriviewer';
 import RemoteFileInput from 'src/components/RemoteFileInput.vue';
 import DWIViewerComponent from 'src/components/DWIViewerComponent.vue';
 
@@ -165,7 +164,7 @@ export default defineComponent({
                 RemoteFileInput,
                 DWIViewerComponent,
               },
-  setup (props, ctx) {
+  setup () {
     // const root = ref<string>('/');
     const progress = ref(0);
     const $c = useClientStore();
@@ -195,7 +194,7 @@ export default defineComponent({
     function onChangedDir(ev) {
       root.value = ev;
     }
-    function onGradientChanged(ev) {
+    function onGradientChanged() {
       threshold.value = {
         min: imageMeta.value.meta.info.volume_display_ranges[slices.value.g][0],
         max: imageMeta.value.meta.info.volume_display_ranges[slices.value.g][1],

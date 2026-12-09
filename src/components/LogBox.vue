@@ -17,13 +17,13 @@
 
 <script lang="ts">
 
-import { defineComponent, onMounted, watch, ref, reactive, computed} from 'vue';
+import { defineComponent, onMounted, watch, ref, computed } from 'vue';
 
 export default defineComponent({
   props: {
     modelValue: {
       type: String,
-      default: {}
+      default: ''
     },
     title: {
       type: String,
@@ -32,7 +32,7 @@ export default defineComponent({
   },
   components: { 
   },
-  setup (props, ctx) {
+  setup (props) {
     const textArea = ref(null);
     const content = computed(() => props.modelValue);
     const el = ref(null);

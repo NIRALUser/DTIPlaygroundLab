@@ -8,3 +8,6 @@ declare module '*.vue' {
   const component: DefineComponent<{}, {}, any>;
   export default component;
 }
+
+// vtk.js ships no typings for this module
+declare module '@kitware/vtk.js/Interaction/UI/FPSMonitor';

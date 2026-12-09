@@ -1,6 +1,5 @@
-import { defineStore, storeToRefs } from 'pinia';
-import { useInterval, useClientStore, useGlobalNotification } from './dtiplayground';
-import lodash from 'lodash';
+import { defineStore } from 'pinia';
+import { useClientStore } from './dtiplayground';
 // geometry.ts (and with it vtk.js) is loaded on demand in initializeTractView; legacyVtk.ts has no vtk.js.
 import { baseName } from 'src/components/legacyVtk';
 import { fileUrl } from 'src/api/files';
@@ -13,9 +12,9 @@ export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
     app: null,
     root: '/',
     client: {},
-    container: null,
-    url: null,
-    localFile: null,
+    container: null as HTMLDivElement | null,
+    url: null as string | null,
+    localFile: null as any,
     serverFolder: '/', // last folder browsed for "Open from server"
     serverFiles: [] as string[], // server paths of the last "Open from server" load
     // Files to open from a page link (DMRIViewer query), consumed by TractViewer once its view exists.
@@ -28,8 +27,8 @@ export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
     colorPreset: 'erdc_rainbow_bright',
     component: -1, // Magnitude
     opacity: 100,
-    geometry: null,
-    userParams : vtkURLExtract.extractURLParameters(),
+    geometry: null as any, // Geometry (src/components/geometry), typed loosely so its type does not pull in vtk.js
+    userParams : vtkURLExtract.extractURLParameters() as any,
     inProgress : false,
     isSuccessful : false,
     isFailed: false,
@@ -57,7 +56,7 @@ export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
       this.userParams.fileURL = null;
       return this.geometry.load(this.userParams, null);
     },
-    async loadFromUrl(progress_callback) {
+    async loadFromUrl(progress_callback: any) {
       this.userParams.files= null;
       this.userParams.fileURL = [this.url];
       return this.geometry.load(this.userParams, progress_callback);
@@ -127,7 +126,7 @@ export const useDMRIViewer_DWIViewer = defineStore('DWIViewerStore', {
     async initialize() {
       if (this.app) return;   
     },
-    async getSliceFromDWI(grad_idx,axis_idx,slice_idx) {
+    async getSliceFromDWI(grad_idx: number, axis_idx: number, slice_idx: number) {
       try {
         const $c = useClientStore();
         const client = await $c.client;
@@ -140,7 +139,7 @@ export const useDMRIViewer_DWIViewer = defineStore('DWIViewerStore', {
     // The backend keeps a single DWI cache (filecache['dwi']), so requests are serialised
     // (they reach the backend in order) and superseded ones are skipped.
     // Returns the response, null if superseded by a newer call, or undefined on failure.
-    async loadImageAsCache(filename) {
+    async loadImageAsCache(filename: string) {
       const requestId = ++cacheRequestId;
       cachePending += 1;
       this.loading = true;

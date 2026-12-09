@@ -60,11 +60,10 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive, nextTick } from 'vue';
-import lodash from 'lodash';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
-import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
+import { useClientStore } from 'src/stores/dtiplayground';
 
 // No static vtk.js import here: the store loads geometry.ts (vtk.js) when the view is created.
 import { GEOMETRY_EXTENSIONS } from 'src/components/legacyVtk';
@@ -80,7 +79,7 @@ export default defineComponent({
   props: {
   },
   components: { RemoteFileSelectDialog },
-  setup (props, ctx) {
+  setup () {
     const root = ref<string>('/');
     const progress = ref(0);
     // const container = ref<any>();
@@ -127,7 +126,7 @@ export default defineComponent({
     function hasActor() {
       return !!geometry.value?.actor;
     }
-    async function clear(ev) {
+    async function clear() {
       localFile.value = null;
       url.value = null;
       serverFiles.value = [];
@@ -153,7 +152,7 @@ export default defineComponent({
       if (!localFile.value) return;
       await runLoad(() => $r.loadFromFile());
     }
-    async function loadFromUrl(ev) {
+    async function loadFromUrl() {
       if (!url.value) return;
       await runLoad(() => $r.loadFromUrl(progressCallback));
     }
@@ -200,31 +199,31 @@ export default defineComponent({
     function toggleDataset(name: string) {
       geometry.value.setDatasetVisibility(name, !geometry.value.isDatasetVisible(name));
     }
-    watch(localFile, (nv, ov) => {
+    watch(localFile, () => {
       loadFromFile();
     });
-    watch(colorBy, (nv, ov) => {
+    watch(colorBy, (nv) => {
       if (!hasActor()) return;
       geometry.value.updateColorBy(nv);
       component.value = -1; // updateColorBy starts multi-component arrays on Magnitude
     });
-    watch(component, (nv, ov) => {
+    watch(component, (nv) => {
       if (!hasActor()) return;
       geometry.value.updateColorByComponent(nv);
     });
-    watch(background, (nv, ov) => {
+    watch(background, (nv) => {
       if (!geometry.value) return;
       geometry.value.setBackground(nv);
     });
-    watch(representation, (nv, ov) => {
+    watch(representation, (nv) => {
       if (!hasActor()) return;
       geometry.value.updateRepresentation(nv);
     });
-    watch(colorPreset, (nv, ov)=> {
+    watch(colorPreset, (nv)=> {
       if (!hasActor()) return;
       geometry.value.applyPreset(nv);
     });
-    watch(opacity, (nv, ov) => {
+    watch(opacity, (nv) => {
       if (!hasActor()) return;
       geometry.value.updateOpacity(nv);
     });

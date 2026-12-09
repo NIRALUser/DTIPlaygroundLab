@@ -57,20 +57,20 @@ export default defineComponent({
     const model_computed = computed(() => props.modelValue);
     const multiple_flag = computed(() => props.multiple);
 
-    watch(model_computed,(nv, ov) => {
+    watch(model_computed,(nv) => {
       if (!nv) {
         // model cleared from the parent: clear the displayed value too
         singleFile.val = nv;
         return;
       }
       const split_path = nv.split(',');
-      let path_array: any[] = []
+      const path_array: any[] = []
       split_path.forEach(path => {
         path_array.push({ path })
       });
       selectedFiles.val = path_array;
     });
-    watch(selectedFiles, (nv, ov) => {
+    watch(selectedFiles, () => {
       if (selectedFiles.val.length < 1) return;
       if (!multiple_flag.value) singleFile.val = selectedFiles.val[0].path;
       else {
@@ -102,10 +102,10 @@ export default defineComponent({
       rootDir.value = ev;
       ctx.emit('changed-dir', ev);
     }
-    watch(root_computed, (nv, ov) => {
+    watch(root_computed, () => {
       rootDir.value = root_computed.value;
     });
-    watch(singleFile, (nv, ov) => {
+    watch(singleFile, () => {
       ctx.emit('update:modelValue', singleFile.val);
     });
     onMounted(() => {

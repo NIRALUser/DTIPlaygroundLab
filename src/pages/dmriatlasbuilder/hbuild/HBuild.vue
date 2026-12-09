@@ -72,13 +72,13 @@
 
 <script lang="ts">
 
-import { defineComponent, onMounted, watch, watchEffect, ref, reactive, computed} from 'vue';
+import { defineComponent, onMounted, watch, ref, reactive, computed } from 'vue';
 import lodash from 'lodash';
 import { download, getUUID } from 'src/utils';
 import RemoteFileSelectDialog from 'src/components/RemoteFileSelectDialog.vue';
 import PromptDialog from 'src/components/PromptDialog.vue';
 import ConfirmDialog from 'src/components/ConfirmDialog.vue';
-import { flattenQtree, generateFromRoot, hbuildFromFlatTree, hbuildFromQtree, qtreeFromHbuild, isUniqueId, isUniqueLabel, isUniqueNode } from '../convert';
+import { flattenQtree, hbuildFromQtree, qtreeFromHbuild, isUniqueLabel, isUniqueNode } from '../convert';
 import HBuildFiles from './HBuildFiles.vue';
 import { useQuasar } from 'quasar';
 import { useClientStore } from 'src/stores/dtiplayground.ts';
@@ -87,7 +87,7 @@ export default defineComponent({
   props: {
     modelValue: {
       type: Array,
-      default: []
+      default: () => []
     },
     hidden: {
       type: Boolean,
@@ -134,7 +134,7 @@ export default defineComponent({
     const model_computed = computed(()=> props.modelValue);
     const $q = useQuasar();
 
-    function onDev(ev) {
+    function onDev() {
     }
     async function openTreeFile(file) {
       if (!file) return;
@@ -182,7 +182,7 @@ export default defineComponent({
       confirmed.value = false;
       confirmDialogDelete.value.openModal();
     }
-    watch(model_computed, (nv, ov) => {
+    watch(model_computed, (nv) => {
       nodes.val = nv;
       if (nv.length > 0) {
         nodes.val[0] = nv[0];
@@ -190,7 +190,7 @@ export default defineComponent({
         newTree();
       }
     });
-    watch(confirmed, (nv, ov) => {
+    watch(confirmed, (nv) => {
       if(nv) {
         deleteNode(deleteTarget || currentNode.value);
         deleteTarget = null;
@@ -208,7 +208,7 @@ export default defineComponent({
       }
       parent_node.children = parent_node.children.filter((x) => x.id !== node.id)
     }
-    function newTree(ev) {
+    function newTree() {
       nodes.val[0] =    {
                       id: 'root',
                       parent_id: null,
@@ -219,10 +219,10 @@ export default defineComponent({
                     };
       currentNode.value = nodes.val[0];
     }
-    function loadTree(ev) {
+    function loadTree() {
       fileInput.value.$el.click();
     }
-    function saveTree(ev) {
+    function saveTree() {
       const tree = hbuildFromQtree(nodes.val[0]);
       const hbuild = JSON.stringify(tree, null, 2);
       download("h-build.json",hbuild);
@@ -235,12 +235,12 @@ export default defineComponent({
     function onChangedDir(ev) {
       ctx.emit('changed-dir', ev);
     }
-    watch(nodes, (nv, ov) => {
+    watch(nodes, () => {
       const text = JSON.stringify(nodes.val, null, 2);
       ctx.emit('update:modelValue', nodes.val);
       ctx.emit('changed-param', nodes.val);
     });
-    watch(localFile, (nv, ov) => {
+    watch(localFile, (nv) => {
       if (!localFile.value) return;
       openTreeFile(nv[0]);
     });
@@ -270,7 +270,7 @@ export default defineComponent({
         })
       }
     }
-    watch(selectedFiles, (nv, ov) => {
+    watch(selectedFiles, (nv) => {
       if (!currentNode.value) return;
       if (currentNode.value.files == null) currentNode.value.files = [];
       currentNode.value.files.push(...nv.map((x) => x.path));

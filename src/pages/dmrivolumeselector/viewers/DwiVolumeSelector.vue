@@ -336,11 +336,10 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
-import lodash from 'lodash';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, computed, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
-import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
+import { useClientStore } from 'src/stores/dtiplayground';
 import { useDMRIVolumeSelector_DWIVolumeSelector } from 'src/stores/dmrivolumeselector';
 import RemoteFileInput from 'src/components/RemoteFileInput.vue';
 import DWIVolumeSelectorComponent from 'src/components/DWIVolumeSelectorComponent.vue';
@@ -355,7 +354,7 @@ export default defineComponent({
                 RemoteFileInput,
                 DWIVolumeSelectorComponent,
               },
-  setup (props, ctx) {
+  setup () {
     // const root = ref<string>('/');
     const progress = ref(0);
     const $c = useClientStore();
@@ -525,17 +524,17 @@ export default defineComponent({
     function updateSlice(ev) {
       slice_index.value = ev;
     }
-    function copyToClipBoard(ev) {
+    function copyToClipBoard() {
       navigator.clipboard.writeText(selected_str.value);
     }
-    async function closePrep(ev) {
+    async function closePrep() {
       $p.reset();
     }
-    async function prepDialog(ev) {
+    async function prepDialog() {
       prep_dialog.value = true;
     }
 
-    async function execute(ev) {
+    async function execute() {
       prep_pipeline[0].value.protocol.gradientsToExclude = selected_str.value;
       // Pass our own pipeline/execution so the shared DMRI Prep store state is left untouched.
       const localExecution = {
@@ -545,7 +544,7 @@ export default defineComponent({
       };
       await $p.execute({ pipeline: prep_pipeline, execution: localExecution });
     }
-    watch(selectedFile, async (nv, ov) => {
+    watch(selectedFile, async (nv) => {
       // console.log(nv);
       if(nv) {
         inProgress.value = true;
@@ -576,13 +575,13 @@ export default defineComponent({
         $r.deriveQcRoot(nv);
       }
     });
-    watch(output_path, async (nv, ov) => {
+    watch(output_path, async (nv) => {
       output_path_temp.value = nv;
       if (!nv) {
         output_path_temp.value = '';
       }
     });
-    watch(slice_index, async (nv, ov) => {
+    watch(slice_index, async (nv) => {
       // Ignore empty/invalid input; otherwise force an integer within the active axis.
       if (typeof nv !== 'number' || !Number.isFinite(nv)) return;
       const size = imageMeta.value?.meta.info.sizes[current_slice.value];
@@ -597,7 +596,7 @@ export default defineComponent({
       if (current_slice.value === 1) slices.value.y = nv;
       if (current_slice.value === 2) slices.value.z = nv;        
     });
-    watch(num_col, (nv, ov) => {
+    watch(num_col, (nv) => {
       if (typeof nv !== 'number' || !Number.isFinite(nv)) return;
       const clamped = Math.max(1, Math.round(nv));
       if (clamped !== nv) {
@@ -606,7 +605,7 @@ export default defineComponent({
       }
       columns.value = nv;
     });
-    watch(selected_images, async (nv, ov) => {
+    watch(selected_images, async (nv) => {
       console.log(nv);
     });
     onBeforeMount(async () => {

@@ -1,9 +1,6 @@
-<template>
-</template>
-
 <script lang="ts">
 
-import { defineComponent, onMounted, watch, ref, reactive, computed} from 'vue';
+import { defineComponent, onMounted, watch } from 'vue';
 import { useGlobalNotification } from 'src/stores/dtiplayground';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
@@ -11,7 +8,7 @@ import { useQuasar } from 'quasar';
 export default defineComponent({
   components: { 
   },
-  setup (props, ctx) {
+  setup () {
     const $n = useGlobalNotification();
     const $q = useQuasar();
     const { message } = storeToRefs($n);
@@ -20,8 +17,8 @@ export default defineComponent({
     });
     onMounted(async () => {
     });
-    return {
-    };
+    // renderless: it only relays store messages to Quasar notify
+    return () => null;
   }
 });
 

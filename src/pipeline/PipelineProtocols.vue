@@ -1,7 +1,7 @@
 <template>
       <div>
         <ConfirmDialog ref="confirmDialogDelete" v-model="confirmed"/>
-        <RemoteFileSelectDialog :root="root" v-on:changed-dir="onChangedDir" ref="fileDialog" root="/" v-model="selectedFiles"/>
+        <RemoteFileSelectDialog :root="root" v-on:changed-dir="onChangedDir" ref="fileDialog" v-model="selectedFiles"/>
           <div class="row">
                 <div><q-btn  :disable="disable"
                              color="primary" 
@@ -51,7 +51,7 @@
                                    :group="{name: 'modules', pull: 'clone', put:false}"
                                    v-bind:clone="handleClone"
                                    >
-                                      <template #item="{element: m, index}">
+                                      <template #item="{element: m}">
                                        <q-item dense 
                                                clickable 
                                                :disable="disable"
@@ -80,7 +80,7 @@
                                    itemKey="_id"
                                    :group="{name: 'modules', pull: 'clone', put:false}"
                                    >
-                                      <template #item="{element: m, index}">
+                                      <template #item="{element: m}">
                                        <q-item dense 
                                                clickable 
                                                :disable="disable"
@@ -166,14 +166,12 @@
 
 <script lang="ts">
 
-import { defineComponent, onMounted, watch, watchEffect, ref, reactive, toRaw, PropType } from 'vue';
+import { defineComponent, onMounted, watch, ref, toRaw, PropType } from 'vue';
 import { storeToRefs } from 'pinia';
-import lodash from 'lodash';
 import { download, getUUID, moveArrayElement } from 'src/utils';
 import RemoteFileSelectDialog from 'src/components/RemoteFileSelectDialog.vue';
 import ConfirmDialog from 'src/components/ConfirmDialog.vue';
 import AutoForm from 'src/components/AutoForm.vue';
-import { useQuasar } from 'quasar';
 import type { PipelinePageConfig } from './types';
 import draggable from 'vuedraggable';
 
@@ -185,7 +183,7 @@ export default defineComponent({
     },
     modelValue: {
       type: Array,
-      default: []
+      default: () => []
     },
     hidden: {
       type: Boolean,
@@ -256,7 +254,7 @@ export default defineComponent({
         onChanged(ev);
     }
 
-    function downloadFile(ev) {
+    function downloadFile() {
       const protocols = pipeline.value.map((x) => ([x.name, x.value]));
       const output = {
         io : execution.value,
@@ -267,7 +265,7 @@ export default defineComponent({
       download("protocols.json",outstr);
     }
 
-    function openFile(ev) {
+    function openFile() {
         fileInput.value.$el.click();
     }
     function moveUp(idx) {
@@ -294,7 +292,7 @@ export default defineComponent({
         currentIndex.value = currentIndex.value +1;
         
     }
-    function onDeleteModule(ev) {
+    function onDeleteModule() {
         confirmDialogDelete.value.openModal();
     }
     function onChanged(ev) {
@@ -303,13 +301,13 @@ export default defineComponent({
     function onChangedDir(ev) {
         ctx.emit('changed-dir', ev);
     }
-    watch(confirmed, (nv, ov) => {
+    watch(confirmed, () => {
         if(confirmed.value) {
             deleteModule(currentIndex.value);
         }
         confirmed.value = false;
     });
-    watch(localFile, (nv, ov) => {
+    watch(localFile, (nv) => {
         if(!nv) return;
         openProtocolFile(nv[0])
     });
@@ -352,7 +350,7 @@ export default defineComponent({
         currentIndex.value = pipeline.value.length -1;
         onChanged();
     }
-    watch(currentIndex, (nv, ov) => {
+    watch(currentIndex, () => {
         sessionStorage.setItem(currentIndexKey,currentIndex.value);
     });
     // Keep the selection inside the list when it shrinks (Clear, Open, delete), otherwise

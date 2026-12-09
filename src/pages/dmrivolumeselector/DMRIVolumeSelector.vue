@@ -31,8 +31,7 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
-import lodash from 'lodash';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
 import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
@@ -43,7 +42,7 @@ export default defineComponent({
   components: { 
                 DwiVolumeSelector,
               },
-  setup (props, ctx) {
+  setup () {
     const $r = useDMRIVolumeSelector_DWIVolumeSelector();
     const tab = ref<string>('volume-selector-dwi');
     const $c = useClientStore();
@@ -59,20 +58,20 @@ export default defineComponent({
             isSuccessful, 
             isFailed } = storeToRefs($r);
 
-    function removeStorage(ev) {
+    function removeStorage() {
       sessionStorage.clear()
     }
-    function dumpParams(ev) {
+    function dumpParams() {
     }
     function onChangedDir(ev) {
       root.value = ev;
     }
-    function clearImage(ev) {
+    function clearImage() {
     }
-    watch(app, (nv, ov) => {
+    watch(app, () => {
       // console.log(app.value);
     });
-    watch(tab, (nv, ov) => {
+    watch(tab, () => {
       sessionStorage.setItem('dmrivolumeselectortab', tab.value);
     });
     onBeforeMount(async () => {

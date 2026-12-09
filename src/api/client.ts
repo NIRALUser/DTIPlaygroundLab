@@ -58,7 +58,7 @@ export default class Client {
     return client;
   }
 
-  constructor(serverURL: string, store: any) {
+  constructor(serverURL: string) {
 
     this.axios = axios.create({
       baseURL: serverURL,
@@ -108,7 +108,7 @@ export default class Client {
   }
   // Kills the multiprocessing child with this pid or name (execution id). The response data is
   // always an empty list (the backend consumes its filter iterator before building it).
-  async KillByPID(pid): Promise<any> {
+  async KillByPID(pid: number | string): Promise<any> {
     return this.axios.delete(`/api/v1/process/${pid}`).then((r) => {
       return r.data;
     }).catch((e) => {
@@ -126,7 +126,7 @@ export default class Client {
     });
   }
   // DWI browsing
-  async getSliceFromDWI(grad_idx, axis_idx, slice_idx): Promise<any[]> {
+  async getSliceFromDWI(grad_idx: number, axis_idx: number, slice_idx: number): Promise<any[]> {
     return this.axios.get(`/api/v1/dwi/${grad_idx}/${axis_idx}/${slice_idx}`).then((r) => {
       return r.data;
     }).catch((e) =>{
@@ -183,7 +183,7 @@ export default class Client {
       throw e;
     });
   }
-  async DMRIPrep_getTemplate(name): Promise<any> {
+  async DMRIPrep_getTemplate(name: string): Promise<any> {
     const payload = { params: { name } };
     return this.axios.get('/api/v1/dmriprep/template', payload).then((response) => {
       return response.data;

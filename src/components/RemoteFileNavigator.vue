@@ -14,7 +14,7 @@
                :group="{ name: 'files', pull: 'clone' , put:false}"
                item-key="path"
             >
-              <template #item="{element: file, index}">
+              <template #item="{element: file}">
                   <div :class="{ 'col-md-6 col-sm-6 col-xs-12' : !singlecolumn, 'col-12': singlecolumn }">
                    <template v-if="file.is_dir">
                        <div @click.ctrl = "addSelection($event,file)"
@@ -73,7 +73,7 @@
 
 <script lang="ts">
 
-import { defineComponent, onMounted, ref, computed, watchEffect, watch } from 'vue';
+import { defineComponent, onMounted, ref, computed, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import { useClientStore } from 'src/stores/dtiplayground.ts';
 import lodash from 'lodash';
@@ -214,10 +214,10 @@ export default defineComponent({
       selectedFiles.value = flist;
     }
 
-    watch(selectedFiles, (n,o) => {
+    watch(selectedFiles, () => {
       ctx.emit('update:modelValue', selectedFiles.value);
     });
-    watch(root_computed, (nv, ov)=> {
+    watch(root_computed, (nv)=> {
       // skip when the parent just echoes back the directory we already show
       // (or are loading), to avoid a duplicate fetch
       if (nv === currentRoot.value && pendingRoot === null) return;

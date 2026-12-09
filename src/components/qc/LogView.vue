@@ -17,11 +17,11 @@
       </div>
       <div class="text-caption text-grey-8">
         <span v-if="!search && !problemsOnly">Last {{ shown.shown }} of {{ shown.total }} loaded lines</span>
-        <span v-else>{{ lines.length }} matching line(s)</span>
+        <span v-else>{{ visibleLines.length }} matching line(s)</span>
         <q-btn v-if="!search && !problemsOnly && shown.shown < shown.total" dense flat size="sm" color="primary" label="Show more" @click="lineCount += 1000" />
         <q-btn v-if="!search && !problemsOnly && shown.shown < shown.total" dense flat size="sm" color="primary" label="Show all loaded" @click="lineCount = Infinity" />
       </div>
-      <pre ref="pre" class="qc-pre"><span v-for="(l, i) in lines" :key="i" :class="lineClass(l)">{{ l }}
+      <pre ref="pre" class="qc-pre"><span v-for="(l, i) in visibleLines" :key="i" :class="lineClass(l)">{{ l }}
 </span></pre>
     </template>
   </div>
@@ -79,13 +79,13 @@ export default defineComponent({
     onMounted(load);
     watch(() => props.path, load);
     const shown = computed(() => tail(text.value || '', lineCount.value));
-    const lines = computed(() => {
+    const visibleLines = computed(() => {
       const s = (search.value || '').toLowerCase();
       if (!s && !problemsOnly.value) return shown.value.text.split('\n');
       return (text.value || '').split(/\r?\n/).filter((l) => (!s || l.toLowerCase().includes(s)) && (!problemsOnly.value || PROBLEM.test(l)));
     });
     const lineClass = (l: string) => (/error|exception|traceback|failed/i.test(l) ? 'text-negative' : /warning/i.test(l) ? 'qc-warn' : '');
-    return { text, loading, lineCount, search, problemsOnly, pre, load, loadAll, shown, lines, lineClass, partial, totalBytes,
+    return { text, loading, lineCount, search, problemsOnly, pre, load, loadAll, shown, visibleLines, lineClass, partial, totalBytes,
       canLoadAll, tailBytes: LOG_TAIL_BYTES, bytes: formatBytes };
   },
 });

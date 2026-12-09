@@ -26,7 +26,7 @@
                                 :group="{ name: 'files', put:true}"
                                 itemKey="path"
                               >
-                                <template #item="{element:file, index}">
+                                <template #item="{element:file}">
                                   <div class="favorite row">
                                     <div class="col-12">
                                           <q-item dense clickable>
@@ -74,7 +74,7 @@
 
 <script lang="ts">
 
-import { defineComponent, onMounted, ref, computed, watch, reactive } from 'vue';
+import { defineComponent, onMounted, ref, watch, reactive } from 'vue';
 import RemoteFileNavigator from 'src/components/RemoteFileNavigator.vue';
 import { ParentNameFromPath } from 'src/utils';
 import draggable from 'vuedraggable';
@@ -84,7 +84,7 @@ export default defineComponent({
     modelValue: {
       type: Array,
       required: false,
-      default: []
+      default: () => []
     },
     multiple: {
       type: Boolean,
@@ -119,7 +119,7 @@ export default defineComponent({
       ctx.emit('changed-dir', ev);
     }
     
-    function goUpperDir(ev) {
+    function goUpperDir() {
       // use the directory actually shown by the navigator (falls back to the prop)
       const current = fileNavigator.value?.currentRoot || props.root;
       const [ newdir, name ] = ParentNameFromPath(current);
@@ -140,7 +140,7 @@ export default defineComponent({
       favorites.val.splice(idx,1);
       localStorage.setItem('favoriteFiles', JSON.stringify(favorites.val));
     }
-    watch(favorites,(nv,ov) => {
+    watch(favorites,() => {
       //console.log(nv);
       localStorage.setItem('favoriteFiles', JSON.stringify(favorites.val));
     });

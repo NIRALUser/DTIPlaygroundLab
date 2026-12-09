@@ -98,8 +98,7 @@
 
 <script lang='ts'>
 
-import { defineComponent, PropType, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
-import lodash from 'lodash';
+import { defineComponent, PropType, ref, onBeforeMount, onMounted, onUnmounted, computed, watch } from 'vue';
 import PipelineProtocols from './PipelineProtocols.vue';
 import AutoForm from 'src/components/AutoForm.vue';
 import LogText from 'src/components/LogText.vue';
@@ -122,7 +121,7 @@ export default defineComponent({
                 AutoForm,
                 LogText
               },
-  setup (props, ctx) {
+  setup (props) {
     const $r = props.config.useStore();
     const prefix = props.config.storagePrefix;
     const key = (name: string) => `${prefix}-${name}`;
@@ -149,34 +148,34 @@ export default defineComponent({
             isFailed } = storeToRefs($r);
 
 
-    function onProtocolsChanged(val) {
+    function onProtocolsChanged() {
       saveCacheItemsPipeline();
     }
-    function onOptionsChanged(val) {
+    function onOptionsChanged() {
       saveCacheItemsOptions();
     }
 
-    function dumpParams(ev) {
+    function dumpParams() {
       console.log('Pipeline',pipeline.value);
       console.log('Options', io.value);
       console.log('sessionStorage-Pipeline',JSON.parse(sessionStorage.getItem(key('pipeline'))));
       console.log('sessionStorage-IO',JSON.parse(sessionStorage.getItem(key('io'))));
     }
-    function removeStorage(ev) {
+    function removeStorage() {
       sessionStorage.clear()
     }
-    async function prepare(ev) {
+    async function prepare() {
       await $r.prepare();
       execution_command.value = props.config.commandLine(io.value);
     }
 
-    async function execute(ev) {
+    async function execute() {
       hasRun.value = true;
       await $r.execute();
       execution_command.value = props.config.commandLine(io.value);
     }
 
-    async function abort(ev) {
+    async function abort() {
       await $r.cancel();
     }
     // links to the pages that show the output of the run
@@ -210,7 +209,7 @@ export default defineComponent({
         cancel: true,
       }).onOk((folder: string) => router.push(tractViewerLocation(folder)));
     }
-    function copyExecutionCommand(ev) {
+    function copyExecutionCommand() {
       navigator.clipboard.writeText(execution_command.value);
       $q.notify({message: 'Execution command copied to Clipboard', timeout: 1000, color : 'green'});
     }
@@ -245,7 +244,7 @@ export default defineComponent({
       const cachedParams = sessionStorage.getItem(key('workingdir'));
       root.value = cachedParams;    
     }
-    function onChanged(ev) {
+    function onChanged() {
       saveCacheItemsOptions();
       saveCacheItemsPipeline();
       // console.log('Protocol changed');
@@ -256,13 +255,13 @@ export default defineComponent({
       root.value = ev;
       saveCacheWorkingDir();
     }
-    watch(app, (nv, ov) => {
+    watch(app, () => {
       //console.log(app.value);
     });
-    watch(progressMessage, (nv,ov) => {
+    watch(progressMessage, () => {
       $n.notify(progressMessage.value);
     })
-    watch(tab, (nv, ov) => {
+    watch(tab, () => {
       sessionStorage.setItem(key('tab'), tab.value);
     });
     onBeforeMount(async () => {

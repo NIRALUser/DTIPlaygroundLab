@@ -44,7 +44,7 @@ export class Geometry {
   style: any;
   scalarBarActor: any;
   userParams: any;
-  autoInit: boolean;
+  autoInit!: boolean;
   selectorClass: any;
 
   fullScreenRenderWindow: any;
@@ -52,8 +52,8 @@ export class Geometry {
   renderWindow: any;
   fpsMonitor: any;
   fpsElm: any;
-  lutName: string;
-  field: string;
+  lutName!: string;
+  field!: string;
   vtpReader: any;
   vtkMapper: any;
 
@@ -63,11 +63,11 @@ export class Geometry {
   representationList: any[];
   colorByOptions: any[];
   datasetNames: string[] = [];
-  dataRange;
+  dataRange: any;
   // First loaded data set; the controls apply to all loaded data sets (see pipeline).
-  actor;
-  scalars;
-  preset: string;
+  actor: any;
+  scalars: any;
+  preset!: string;
   source: any;
   mapper: any;
   activeArray: any;
@@ -97,7 +97,7 @@ export class Geometry {
     this.autoInit = false;
     
     this.selectorClass =
-      this.background.length === 3 && this.background.reduce((a, b) => a + b, 0) < 1.5
+      this.background.length === 3 && this.background.reduce((a: number, b: number) => a + b, 0) < 1.5
         ? this.style.dark
         : this.style.light; 
     this.lutName = this.userParams.lut || 'erdc_rainbow_bright';
@@ -169,7 +169,7 @@ export class Geometry {
         background: this.background,
         rootContainer: this.container,
         containerStyle: {  height: '100%', width: '100%', position: 'flex' },
-      });
+      } as any); // rootContainer is supported by vtk.js but missing from its typings
       this.renderer = this.fullScreenRenderWindow.getRenderer();
       this.renderWindow = this.fullScreenRenderWindow.getRenderWindow();
       this.renderWindow.getInteractor().setDesiredUpdateRate(15);
@@ -199,7 +199,7 @@ export class Geometry {
 
   }
 
-  applyPreset(presetName) {
+  applyPreset(presetName: string) {
     this.preset = presetName;
     const preset = vtkColorMaps.getPresetByName(presetName);
     this.lookupTable.applyColorMap(preset);
@@ -224,7 +224,7 @@ export class Geometry {
     return !!this.pipeline[name]?.visible;
   }
 
-  updateRepresentation(rep) {
+  updateRepresentation(rep: string) {
       this.representationState = rep;
       const [, representation, edgeVisibility] = rep
         .split(':')
@@ -246,7 +246,7 @@ export class Geometry {
     });
     return min <= max ? [min, max] : [0, 1];
   }
-  updateColorBy(colorby) {
+  updateColorBy(colorby: string) {
     this.colorByState = colorby;
     this.componentState = -1;
     const [location, colorByArrayName] = colorby.split(':');
@@ -306,7 +306,7 @@ export class Geometry {
     this.applyPreset(this.preset);
   }
 
-  updateColorByComponent(comp) {
+  updateColorByComponent(comp: number | string) {
     if (!this.activeArray) return;
     const component = Number(comp);
     this.componentState = component;
@@ -324,7 +324,7 @@ export class Geometry {
     lut.updateRange();
     this.renderWindow.render();
   }
-  updateOpacity(op) {
+  updateOpacity(op: number | string) {
     this.opacityState = Number(op);
     const opacity = Number(op) / 100;
     this.entries().forEach((p) => p.actor.getProperty().setOpacity(opacity));
@@ -341,10 +341,10 @@ export class Geometry {
       options.push({ value, label });
     };
     this.entries().forEach((p) => {
-      p.source.getPointData().getArrays().forEach((a) => push(`PointData:${a.getName()}`, `(p) ${a.getName()}`));
+      p.source.getPointData().getArrays().forEach((a: any) => push(`PointData:${a.getName()}`, `(p) ${a.getName()}`));
     });
     this.entries().forEach((p) => {
-      p.source.getCellData().getArrays().forEach((a) => push(`CellData:${a.getName()}`, `(c) ${a.getName()}`));
+      p.source.getCellData().getArrays().forEach((a: any) => push(`CellData:${a.getName()}`, `(c) ${a.getName()}`));
     });
     this.colorByOptions = options;
   }
@@ -381,7 +381,7 @@ export class Geometry {
         useLookupTableScalarRange: true,
         lookupTable: this.lookupTable,
         scalarVisibility: false,
-      });
+      } as any); // lookupTable is supported by vtk.js but missing from its typings
       const actor = vtkActor.newInstance();
       actor.setMapper(mapper);
       mapper.setInputData(source);
@@ -433,6 +433,7 @@ export class Geometry {
   // fetchBinary (XHR, arraybuffer; Content-Disposition is ignored) with a readable error.
   async fetchUrl(url: string, name: string, progressCallback: any): Promise<ArrayBuffer> {
     try {
+      // @ts-expect-error vtk.js typings declare HttpDataAccessHelper as an interface only; at runtime it is the helper object
       return await HttpDataAccessHelper.fetchBinary(url, { progressCallback });
     } catch (e: any) {
       const status = e?.xhr?.status;
@@ -444,7 +445,7 @@ export class Geometry {
 
   // options: { files } (File list) or { fileURL, names? } (URL or URL list, optional data set names).
   // Resolves true when loaded, false if superseded by a newer load()/clear(); rejects on failure.
-  async load(options, progressCallback): Promise<boolean> {
+  async load(options: any, progressCallback: any): Promise<boolean> {
       this.autoInit = false;
       const generation = ++this.loadGeneration;
       this.destroyViewer();

@@ -17,8 +17,7 @@
 
 <script lang="ts">
 
-import { defineComponent, onMounted, ref, computed, watchEffect } from 'vue';
-import RemoteFileNavigator from 'src/components/RemoteFileNavigator.vue';
+import { defineComponent, ref } from 'vue';
 
 export default defineComponent({
   props: { 
@@ -28,7 +27,7 @@ export default defineComponent({
       default: ''
     },
   },
-  components: { RemoteFileNavigator  },
+  components: {},
   emits: ['update:modelValue', 'submit'],
   setup (props, ctx) {
     const isOpen = ref(false);

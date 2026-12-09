@@ -1,10 +1,9 @@
-import { defineStore, storeToRefs } from 'pinia';
-import { useInterval, useClientStore, useGlobalNotification, useGlobalVariables } from './dtiplayground';
-import lodash from 'lodash';
+import { defineStore } from 'pinia';
+import { useGlobalVariables } from './dtiplayground';
 
 export const useModuleEditor= defineStore('ModuleEditor', {
   state: () => ({
-    app: null,
+    app: null as any,
     tab: 'editor',
     client: {},
     currentCode: null,

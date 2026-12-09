@@ -66,7 +66,7 @@
                         <q-item dense>
                           <q-item-section>
                             <q-input dense v-model="execution_command" label="Commandline Execution Command"> 
-                              <template v-slot:append="props">
+                              <template v-slot:append>
                                  <q-btn flat color="primary" icon="content_copy" @click="copyExecutionCommand" label="Copy"/>
                                  <q-tooltip>Copy execution command for command line execution</q-tooltip>
                               </template>
@@ -106,7 +106,7 @@
 
 <script lang='ts'>
 
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
 import lodash from 'lodash';
 import HBuild from './hbuild/HBuild.vue';
 import AutoForm from 'src/components/AutoForm.vue';
@@ -118,7 +118,7 @@ import { useClientStore, useInterval,useGlobalNotification , useGlobalVariables 
 import { useDMRIAtlas } from 'src/stores/dmriatlasbuilder';
 import { hbuildFromQtree, convertABParameters } from './convert';
 import { validateAtlasParams } from './validation';
-import { download, getUUID } from 'src/utils';
+import { download } from 'src/utils';
 
 export default defineComponent({
   components: { 
@@ -127,7 +127,7 @@ export default defineComponent({
                 EditableTable,
                 LogBox
               },
-  setup (props, ctx) {
+  setup () {
     const $r = useDMRIAtlas();
     const logBox = ref(null);
     const hasRun = ref(false);
@@ -172,7 +172,7 @@ export default defineComponent({
       return true;
     }
     function loadDefaultParameters() {
-      let res = {};
+      const res = {};
       lodash.forIn(template.value.parameter_groups, (v, k) => {
         const pairs = v.parameters.map((x) => ([x.name, x.value]));
         res[k] = lodash.fromPairs(pairs);
@@ -181,7 +181,7 @@ export default defineComponent({
       greedy.value = template_greedy.value.table
     }
     function loadParameters(params) {
-      let res = {};
+      const res = {};
       lodash.forIn(template.value.parameter_groups, (v, k) => {
         const pairs = v.parameters.map((x) => ([x.name, x.value]));
         res[k] = lodash.fromPairs(pairs);
@@ -193,12 +193,12 @@ export default defineComponent({
       });
       parameters.value = res; 
     }
-    function dumpParams(ev) {
+    function dumpParams() {
       console.log('Tree',hbuild.value);
       console.log('Params',parameters.value);
       console.log('Greedy',greedy.value);
     }
-    async function generateRemoteParams(ev) {
+    async function generateRemoteParams() {
       if (!hbuild.value || !parameters.value || hbuild.value.length < 1 || parameters.value.execution.m_OutputPath.length < 1) {
         $q.notify({message: 'Parameters are not ready', timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
         return;
@@ -213,7 +213,7 @@ export default defineComponent({
       execution_command.value = `dmriatlas build-dir ${parameters.value.execution.m_OutputPath}`;
     }
 
-    async function execute(ev) {
+    async function execute() {
       if (!hbuild.value || !parameters.value || hbuild.value.length < 1 || parameters.value.execution.m_OutputPath.length < 1) {
         $q.notify({message: 'Parameters are not ready', timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
         return;
@@ -228,7 +228,7 @@ export default defineComponent({
       await $r.executeDMRIAtlasBuilder(payload);
       execution_command.value = `dmriatlas build-dir ${parameters.value.execution.m_OutputPath}`;
     }
-    function copyExecutionCommand(ev) {
+    function copyExecutionCommand() {
       navigator.clipboard.writeText(execution_command.value);
       $q.notify({message: 'Execution command copied to Clipboard', timeout: 1000, color : 'green'});
     }
@@ -254,7 +254,7 @@ export default defineComponent({
       });
       await reader.readAsText(file);
     }
-    async function newBuild(ev) {
+    async function newBuild() {
       const previousApp = app.value;
       app.value = null;
       await $r.initialize();
@@ -266,25 +266,25 @@ export default defineComponent({
       loadDefaultParameters();
       hbuild.value = [];
     }
-    function loadDir(ev) {
+    function loadDir() {
 
     }
-    function loadParams(ev) {
+    function loadParams() {
       currentLoadingType.value = 'params';
       fileInput.value.$el.click();
     }
-    function loadGreedy(ev) {
+    function loadGreedy() {
       currentLoadingType.value = 'greedy';
       fileInput.value.$el.click();
     }
-    function saveParams(ev) {
+    function saveParams() {
       const clone = JSON.parse(JSON.stringify(parameters.value));
       const converted = convertABParameters(clone);
       console.log(converted);
       const s = JSON.stringify(converted, null, 2);
       download("config.json",s);
     }
-    function saveGreedy(ev) {
+    function saveGreedy() {
       const data = greedy.value;
       const s = JSON.stringify(data, null, 2);
       download("greedy.json",s);
@@ -292,13 +292,13 @@ export default defineComponent({
     function onChangedDir(ev) {
       root.value = ev;
     }
-    async function abort(ev) {
+    async function abort() {
       await $r.cancel()
     }
-    watch(message, (nv,ov) => {
+    watch(message, () => {
       $n.notify(message.value);
     })
-    watch(localFile, async (nv, ov) => {
+    watch(localFile, async (nv) => {
       if (!nv) return;
       console.log(currentLoadingType.value);
       console.log(nv);
@@ -312,7 +312,7 @@ export default defineComponent({
 
       }
     });
-    watch(tab, (nv, ov) => {
+    watch(tab, () => {
     });
     onBeforeMount(async () => {
     });

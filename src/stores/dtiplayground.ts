@@ -1,7 +1,6 @@
-import { defineStore, storeToRefs } from 'pinia';
+import { defineStore } from 'pinia';
 import Client from 'src/api/client';
 import { SERVER_URL } from 'src/environments';
-import { getUUID } from 'src/utils';
 
 
 
@@ -28,7 +27,7 @@ export const useGlobalNotification = defineStore('globalNotification', {
     disable(tf = true) {
       this.disabled = tf;
     },
-    notify(message) {
+    notify(message: any) {
       if (!this.disabled) {
         this.message = message
       }
@@ -39,7 +38,7 @@ export const useGlobalNotification = defineStore('globalNotification', {
 
 export const useInterval = defineStore('timeInterval', {
   state: () => ({
-    _intervals : {}
+    _intervals : {} as Record<string, ReturnType<typeof setInterval>>
   }),
   getters: {
     intervals(state) {
@@ -47,12 +46,12 @@ export const useInterval = defineStore('timeInterval', {
     }
   },
   actions: {
-    addInterval(id: string, fn, interval: number) {
+    addInterval(id: string, fn: () => void, interval: number) {
       // Replacing an interval under the same id must stop the old one, or it polls forever.
       this.removeInterval(id);
       this._intervals[id] = setInterval(fn, interval);
     },
-    removeInterval(id) {
+    removeInterval(id: string) {
       if (id in this._intervals) {
         clearInterval(this._intervals[id]);
         delete this._intervals[id];
@@ -63,9 +62,9 @@ export const useInterval = defineStore('timeInterval', {
 
 export const useGlobalVariables = defineStore('useGlobalvariables', {
   state: () => ({
-    currentApplication : null,
-    _applicationInfo: {},
-    _userData: {},
+    currentApplication : null as string | null,
+    _applicationInfo: {} as Record<string, any>,
+    _userData: {} as Record<string, any>,
   }),  
   getters: {
     applicationInfo(state) {
@@ -78,13 +77,14 @@ export const useGlobalVariables = defineStore('useGlobalvariables', {
   actions: {
     async initialize() {
       const $c = useClientStore();
-      this.client = await $c.client;
+      // kept as a plain (non-state) store property, as before
+      (this as any).client = await $c.client;
       await this.getApplicationInfo();
     },
-    setApplicationName(name) {
+    setApplicationName(name: string | null) {
       this.currentApplication = name;
     },
-    setWorkingDirectory(dir) {
+    setWorkingDirectory(dir: string) {
       this._userData.workingDirectory = dir;
     },
     async getApplicationInfo() {

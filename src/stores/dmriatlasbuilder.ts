@@ -1,4 +1,4 @@
-import { defineStore, storeToRefs } from 'pinia';
+import { defineStore } from 'pinia';
 import { useClientStore, useGlobalNotification } from './dtiplayground';
 import { attachRunMonitor, detachRunMonitor, detachRunMonitorLater, cancelRun } from 'src/pipeline/runMonitor';
 import { getUUID } from 'src/utils';
@@ -59,7 +59,7 @@ export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
         this.app = data
         this.client = client;
         this.progressMessage = {message: 'Application data loaded', timeout: 1000, color : 'green'};
-      } catch (e) {
+      } catch (e: any) {
         console.log(e);
         if (e.response !== undefined ) this.progressMessage = {message: e.response.data.msg, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};
         else this.progressMessage = {message: 'Connection Error', timeout: 1000, color : 'red', actions: [{icon: 'close'}]};
@@ -75,7 +75,7 @@ export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
       detachRunMonitor(executionId ?? this.executionId);
     },
     // Returns true on success; on failure sets progressMessage and returns false.
-    async generateProjectDirectory(payload): Promise<boolean> {
+    async generateProjectDirectory(payload: any): Promise<boolean> {
       try {
         const $c = useClientStore();
         const $n = useGlobalNotification();
@@ -83,13 +83,13 @@ export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
         const data = await client.DMRIAtlasbuilder_generateOutputDirectory(payload);
         this.progressMessage = {message: 'Parameter generated successfully', timeout: 1000, color : 'green'};
         return true;
-      } catch (e) {
+      } catch (e: any) {
         if (e.response !== undefined ) this.progressMessage = {message: e.response.data.msg, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};
         else this.progressMessage = {message: 'Connection Error', timeout: 1000, color : 'red', actions: [{icon: 'close'}]};
         return false;
       } 
     },
-    async executeDMRIAtlasBuilder(payload) {
+    async executeDMRIAtlasBuilder(payload: any) {
       const $c = useClientStore();
       const $n = useGlobalNotification();
       const client = await $c.client;
@@ -114,7 +114,7 @@ export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
         this.isSuccessful = true;
         this.progressMessage = { message: 'DTI Atlas building has been fnished', timeout:20000, color:'green', actions:[{icon:'close'}]};
         return true;
-      } catch (e) {
+      } catch (e: any) {
         this.isSuccessful = false;
         this.isFailed = true;
         if (e.response !== undefined ) this.progressMessage = {message: e.response.data.msg, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};

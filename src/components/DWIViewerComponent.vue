@@ -5,10 +5,8 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
-import lodash from 'lodash';
-import { storeToRefs } from 'pinia';
-import { useDMRIViewer_TractViewer, useDMRIViewer_DWIViewer } from 'src/stores/dmriviewer';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
+import { useDMRIViewer_DWIViewer } from 'src/stores/dmriviewer';
 
 export default defineComponent({
   props: {
@@ -52,7 +50,7 @@ export default defineComponent({
   },
   components: { 
               },
-  setup (props, ctx) {
+  setup (props) {
     const $r = useDMRIViewer_DWIViewer();
     const imageUrl = ref<string|null>(null);
     // Backend takes integer min/max (type=int); keep min < max so float-valued images
