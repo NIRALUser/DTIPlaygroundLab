@@ -51,6 +51,30 @@ const linksList = [
     link: '/dmrifiberprofile'
   },
   {
+    title: 'QC Results',
+    caption: 'QC tables, motion, registration and profile QC of an output folder',
+    icon: 'fact_check',
+    link: '/qc'
+  },
+  {
+    title: 'Batch Dashboard',
+    caption: 'Status of a dmriprep BIDS / batch run (local or SLURM)',
+    icon: 'dashboard',
+    link: '/batch'
+  },
+  {
+    title: 'Command Builder',
+    caption: 'Build dmriprep batch and fiber profile analysis commands',
+    icon: 'terminal',
+    link: '/commands'
+  },
+  {
+    title: 'Running Processes',
+    caption: 'Runs started from this UI',
+    icon: 'memory',
+    link: '/processes'
+  },
+  {
     title: 'Module Editor',
     caption: 'Edit custom modules and test',
     icon: 'code',
