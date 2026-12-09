@@ -1,9 +1,12 @@
 import { defineStore, storeToRefs } from 'pinia';
 import { useInterval, useClientStore, useGlobalNotification } from './dtiplayground';
 import lodash from 'lodash';
-import { Geometry, baseName } from 'src/components/geometry';
+// geometry.ts (and with it vtk.js) is loaded on demand in initializeTractView; legacyVtk.ts has no vtk.js.
+import { baseName } from 'src/components/legacyVtk';
 import { fileUrl } from 'src/api/files';
 import vtkURLExtract from '@kitware/vtk.js/Common/Core/URLExtract';
+
+let tractViewInit: Promise<void> | null = null;
 
 export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
   state: () => ({
@@ -15,6 +18,9 @@ export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
     localFile: null,
     serverFolder: '/', // last folder browsed for "Open from server"
     serverFiles: [] as string[], // server paths of the last "Open from server" load
+    // Files to open from a page link (DMRIViewer query), consumed by TractViewer once its view exists.
+    // pick: show the server dialog at folder instead of loading (too many files in the folder).
+    pendingOpen: null as null | { folder: string, paths: string[], pick: boolean },
     background: [0,0,0],
     // Defaults are option *values* (see Geometry) matching a freshly created actor.
     colorBy : ':', // Solid color
@@ -34,9 +40,17 @@ export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
     async initialize() {
       if (this.app) return;   
     },
+    // Creates the render view; this is where vtk.js is loaded (a separate chunk, see geometry.ts).
     async initializeTractView() {
-      this.container = document.createElement('div');
-      this.geometry = new Geometry(this.container, this.userParams);
+      if (this.geometry) return;
+      if (!tractViewInit) {
+        tractViewInit = (async () => {
+          const { Geometry } = await import('src/components/geometry');
+          this.container = document.createElement('div');
+          this.geometry = new Geometry(this.container, this.userParams);
+        })().finally(() => { tractViewInit = null; });
+      }
+      await tractViewInit;
     },
     async loadFromFile() {
       this.userParams.files = this.localFile;
@@ -100,6 +114,7 @@ export const useDMRIViewer_DWIViewer = defineStore('DWIViewerStore', {
     inProgress : false,
     isSuccessful : false,
     selectedFile: null,
+    pendingFile: null as string | null, // image to open from a page link (DMRIViewer query), consumed by DwiViewer
     sliceIndex: 0,
     imageMeta: null,
     loading: false,

@@ -13,7 +13,7 @@
                 label="DWI Header"
                 dense
               >
-                    <q-item dense v-for="(v,k) in imageMeta.meta.info">
+                    <q-item dense v-for="(v,k) in imageMeta.meta.info" :key="k">
                       <q-item-section side>{{k}}</q-item-section>
                       <q-item-section>{{v}}</q-item-section>
                     </q-item>
@@ -184,6 +184,7 @@ export default defineComponent({
             inProgress ,  
             isSuccessful, 
             selectedFile,
+            pendingFile,
             isFailed } = storeToRefs($r);
 
     const currentFilename = ref<string>('_');
@@ -203,7 +204,7 @@ export default defineComponent({
       pagination.value.page = pageIndex;
       gradTable.value?.setPagination(pagination.value);
     }
-    watch(selectedFile, async (nv, ov) => {
+    async function loadImage(nv) {
       // console.log(nv);
       if(nv) {
         inProgress.value = true;
@@ -231,7 +232,20 @@ export default defineComponent({
           max: imageMeta.value.meta.info.volume_display_ranges[slices.value.g][1],
         }
       }
-    });
+    }
+    watch(selectedFile, (nv) => loadImage(nv));
+    // Image requested by a page link (see DMRIViewer.vue). Selecting it loads it through the
+    // selectedFile watcher; if it is already selected, it is loaded again (not shown, e.g. failed
+    // before) or its backend cache refreshed (see reloadCache).
+    function openPending() {
+      const file = pendingFile.value;
+      if (!file) return;
+      pendingFile.value = null;
+      if (selectedFile.value !== file) selectedFile.value = file;
+      else if (!imageMeta.value) loadImage(file);
+      else reloadCache();
+    }
+    watch(pendingFile, openPending);
 
     onBeforeMount(async () => {
     });
@@ -251,7 +265,8 @@ export default defineComponent({
       if (selectedFile.value === file) imageMeta.value = res.data;
     }
     onMounted(async () => {
-      reloadCache();
+      if (pendingFile.value) openPending();
+      else reloadCache();
       const client = await $c.client;
       baseurl.value = await client.serverURL;
       // console.log(baseurl.value);

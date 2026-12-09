@@ -5,7 +5,8 @@ vi.mock('@kitware/vtk.js/Rendering/Profiles/Geometry', () => ({}));
 vi.mock('@kitware/vtk.js/Rendering/Misc/FullScreenRenderWindow', () => ({ default: {} }));
 vi.mock('@kitware/vtk.js/Interaction/UI/FPSMonitor', () => ({ default: {} }));
 
-import { parseLegacyVtk, legacyToPolyData, isLegacyVtk, baseName, GEOMETRY_EXTENSIONS } from 'src/components/geometry';
+import { parseLegacyVtk, isLegacyVtk, baseName, GEOMETRY_EXTENSIONS } from 'src/components/legacyVtk';
+import { legacyToPolyData, parseLegacyVtk as reexported } from 'src/components/geometry';
 
 // Files written by dtiplayground.dmri.common.fibers.write_fibers (as EXTRACT_Profile writeFiberFiles does):
 // two fibers (3 and 2 points) with point data FA (last value NaN) and ArcLength.
@@ -82,6 +83,9 @@ describe('legacyToPolyData', () => {
 });
 
 describe('helpers', () => {
+  it('geometry.ts re-exports the pure reader', () => {
+    expect(reexported).toBe(parseLegacyVtk);
+  });
   it('baseName and readable extensions', () => {
     expect(baseName('/data/out/FA/tract/s1_tract_FA_profile.vtk')).toBe('s1_tract_FA_profile.vtk');
     expect(GEOMETRY_EXTENSIONS).toEqual(['.vtp', '.vtk']);

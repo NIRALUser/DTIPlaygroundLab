@@ -13,12 +13,12 @@
           </q-btn>
         </div>
         <q-input ref="fileInput" dense v-model="localFile" type="file" accept=".vtp,.vtk">
-            <template v-slot:append="prop">
+            <template v-slot:append>
               <q-btn flat color="primary" icon="refresh" @click="loadFromFile"></q-btn>
             </template>
         </q-input>
         <q-input dense v-model="url" type="text" label="File URL" clearable>
-            <template v-slot:append="prop">
+            <template v-slot:append>
               <q-btn flat color="primary" icon="play_arrow" @click="loadFromUrl"></q-btn>
             </template>
         </q-input>
@@ -60,14 +60,14 @@
 </template>
 
 <script lang='ts'>
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive } from 'vue';
+import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffect, computed, watch, reactive, nextTick } from 'vue';
 import lodash from 'lodash';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
 import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
 
-import vtkURLExtract from '@kitware/vtk.js/Common/Core/URLExtract';
-import { Geometry, GEOMETRY_EXTENSIONS } from 'src/components/geometry';
+// No static vtk.js import here: the store loads geometry.ts (vtk.js) when the view is created.
+import { GEOMETRY_EXTENSIONS } from 'src/components/legacyVtk';
 import RemoteFileSelectDialog from 'src/components/RemoteFileSelectDialog.vue';
 import { useDMRIViewer_TractViewer } from 'src/stores/dmriviewer';
 
@@ -94,6 +94,7 @@ export default defineComponent({
             url,
             serverFolder,
             serverFiles,
+            pendingOpen,
             container,
             background,
             colorBy,
@@ -182,6 +183,20 @@ export default defineComponent({
     async function reloadServerFiles() {
       await loadServerFiles([...serverFiles.value]);
     }
+    // Files requested by a page link (see DMRIViewer.vue), handled once the view exists.
+    async function openPending() {
+      const req = pendingOpen.value;
+      if (!req || !geometry.value) return;
+      pendingOpen.value = null;
+      serverFolder.value = req.folder;
+      if (req.pick) {
+        await nextTick();
+        openServerDialog();
+        return;
+      }
+      await loadServerFiles(req.paths);
+    }
+    watch(pendingOpen, () => { openPending(); });
     function toggleDataset(name: string) {
       geometry.value.setDatasetVisibility(name, !geometry.value.isDatasetVisible(name));
     }
@@ -218,12 +233,16 @@ export default defineComponent({
     onMounted(async () => {
       const rootcontainer = document.querySelector('div.root-container');
       if (!geometry.value) {
-        await $r.initializeTractView();
-        rootcontainer.appendChild(container.value);
+        try {
+          await $r.initializeTractView(); // loads vtk.js on first use
+        } catch (e: any) {
+          console.log(e);
+          $q.notify({message: `Cannot start the tract viewer${e?.message ? `: ${e.message}` : ''}`, timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
+          return;
+        }
       }
-      else {
-        rootcontainer.appendChild(container.value);
-      }
+      rootcontainer.appendChild(container.value);
+      await openPending();
     });
     onUnmounted(() => {
       // The Geometry (and its render window) lives in the store and is re-attached on the
