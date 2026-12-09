@@ -9,13 +9,13 @@
     </div>
     <div>
           <div class="truncate row">
-            <draggable
-               :list="visibleFiles"
+            <!-- drag source only: files are cloned into e.g. the favorites list; no in-list reordering -->
+            <VueDraggable
+               :model-value="visibleFiles"
+               :sort="false"
                :group="{ name: 'files', pull: 'clone' , put:false}"
-               item-key="path"
             >
-              <template #item="{element: file}">
-                  <div :class="{ 'col-md-6 col-sm-6 col-xs-12' : !singlecolumn, 'col-12': singlecolumn }">
+                  <div v-for="file in visibleFiles" :key="file.path" :class="{ 'col-md-6 col-sm-6 col-xs-12' : !singlecolumn, 'col-12': singlecolumn }">
                    <template v-if="file.is_dir">
                        <div @click.ctrl = "addSelection($event,file)"
                            @click.meta = "addSelection($event,file)"
@@ -39,8 +39,7 @@
                       </div>
                    </template>
                   </div>
-              </template>
-            </draggable>
+            </VueDraggable>
          </div>
 <!--          <div class="truncate row">
                   <div :class="{ 'col-md-6 col-sm-12 col-xs-12' : !singlecolumn, 'col-12': singlecolumn }" v-for="file in files" :key="file.path">
@@ -77,7 +76,7 @@ import { defineComponent, onMounted, ref, computed, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import { useClientStore } from 'src/stores/dtiplayground.ts';
 import lodash from 'lodash';
-import draggable from 'vuedraggable';
+import { VueDraggable } from 'vue-draggable-plus';
 
 export default defineComponent({
   props: {
@@ -115,7 +114,7 @@ export default defineComponent({
     }
   },
   components: {
-    draggable,
+    VueDraggable,
   },
   setup (props, ctx) {
     const $c = useClientStore();

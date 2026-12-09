@@ -1,4 +1,4 @@
-// Minimal DOMParser-based HTML sanitizer for rendered markdown (showdown output).
+// Minimal DOMParser-based HTML sanitizer for rendered markdown (markdown-it output, see markdown.ts).
 // Allowlist-based: unknown elements are unwrapped (children kept), dangerous
 // elements are dropped with their content, and only safe attributes survive.
 
@@ -37,7 +37,7 @@ const TAG_ATTRS: Record<string, Set<string>> = {
 
 const SAFE_SCHEMES = new Set(['http', 'https', 'mailto', 'ftp']);
 
-// CSS properties showdown emits (table alignment, task lists).
+// CSS properties markdown renderers emit (table alignment, task lists).
 const SAFE_STYLE_PROPS = new Set([
   'text-align', 'list-style-type', 'margin', 'vertical-align',
 ]);
@@ -133,12 +133,3 @@ export function sanitizeHtml(html: string): string {
   sanitizeNode(doc.body);
   return doc.body.innerHTML;
 }
-
-// Showdown output extension that sanitizes the generated HTML.
-export const sanitizeShowdownExtension = {
-  type: 'output' as const,
-  filter: (text: string) => sanitizeHtml(text),
-};
-
-// Stable array to pass as `:extensions` to <VueShowdown>.
-export const showdownSanitizeExtensions = [sanitizeShowdownExtension];

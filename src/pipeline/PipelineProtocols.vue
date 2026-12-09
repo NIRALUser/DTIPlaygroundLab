@@ -45,14 +45,14 @@
                                     </q-item-section>
                                  </q-item>
                                  <q-separator/>
-                                 <draggable
-                                   :list="app.modules.system"
-                                   itemKey="_id"
+                                 <VueDraggable
+                                   v-model="app.modules.system"
                                    :group="{name: 'modules', pull: 'clone', put:false}"
-                                   v-bind:clone="handleClone"
+                                   :clone="handleClone"
                                    >
-                                      <template #item="{element: m}">
-                                       <q-item dense 
+                                       <q-item v-for="m in app.modules.system"
+                                               :key="m._id ?? m.name"
+                                               dense 
                                                clickable 
                                                :disable="disable"
                                                class="q-pa-auto col-12 text-bold text-primary" 
@@ -62,8 +62,7 @@
                                               <q-tooltip>Double Click or Drag to Add this module</q-tooltip>
                                           </q-item-section>
                                        </q-item>
-                                      </template>
-                                  </draggable>
+                                  </VueDraggable>
                              </q-list>
                            </div>
                            <div>
@@ -75,13 +74,13 @@
                                     </q-item-section>
                                  </q-item>
                                  <q-separator/>
-                                  <draggable
-                                   :list="app.modules.user"
-                                   itemKey="_id"
+                                  <VueDraggable
+                                   v-model="app.modules.user"
                                    :group="{name: 'modules', pull: 'clone', put:false}"
                                    >
-                                      <template #item="{element: m}">
-                                       <q-item dense 
+                                       <q-item v-for="m in app.modules.user"
+                                               :key="m._id ?? m.name"
+                                               dense 
                                                clickable 
                                                :disable="disable"
                                                class="q-pa-auto col-12 text-bold text-primary" 
@@ -91,8 +90,7 @@
                                               <q-tooltip>Double Click to Add this module</q-tooltip>
                                           </q-item-section>
                                        </q-item>
-                                      </template>
-                                  </draggable>
+                                  </VueDraggable>
                              </q-list>
                             </div>
                       </div> <!-- First Column Ends-->
@@ -106,20 +104,18 @@
                                     </q-item-section>
                                  </q-item>
                                  <q-separator/>
-                                 <draggable
-                                    :list="pipeline"
-                                   itemKey="id"
+                                 <VueDraggable
+                                   v-model="pipeline"
                                    :group="{name: 'modules'}"
-                                   @change="onPipelineChanged"
+                                   @add="onPipelineAdded"
+                                   @update="onPipelineMoved"
                                   >
-                                    <template #item="{element:m , index: i}">
-                                       <q-item dense 
+                                       <q-item v-for="(m, i) in pipeline"
+                                               dense 
                                                clickable 
                                                :class="{ 'q-pa-auto col-12 text-bold': true, 'bg-primary text-white' :currentIndex === i }" 
                                                @click="showProtocol(i)"
                                                :key="`${i}-${m.id}`">
-<!--                                                v-for="m, i in pipeline"
-                                               :key="`${i}-${m.id}`"> -->
                                           <q-item-section>
                                               <q-item-label>{{ m.name }}</q-item-label>
                                           </q-item-section>
@@ -135,8 +131,7 @@
                                                </q-item-section>
                                            </template>
                                        </q-item>
-                                     </template>
-                                 </draggable>
+                                 </VueDraggable>
                              </q-list>
                             </div>
                       </div> <!-- Second Column Ends-->
@@ -173,7 +168,7 @@ import RemoteFileSelectDialog from 'src/components/RemoteFileSelectDialog.vue';
 import ConfirmDialog from 'src/components/ConfirmDialog.vue';
 import AutoForm from 'src/components/AutoForm.vue';
 import type { PipelinePageConfig } from './types';
-import draggable from 'vuedraggable';
+import { VueDraggable } from 'vue-draggable-plus';
 
 export default defineComponent({
   props: {
@@ -202,7 +197,7 @@ export default defineComponent({
     AutoForm,
     RemoteFileSelectDialog,
     ConfirmDialog,
-    draggable,
+    VueDraggable,
   },
 
   setup (props, ctx) {
@@ -315,29 +310,31 @@ export default defineComponent({
       const cloned = JSON.parse(JSON.stringify(elm));
       return cloned;
     }
-    async function onPipelineChanged(ev) {
-      if(ev.added) {
-        const elm= ev.added.element;
-        const data = await $r.getTemplate(elm.name);
-        // the list may have changed during the await: find the dropped placeholder by identity
-        const idx = pipeline.value.findIndex((x) => toRaw(x) === toRaw(elm));
-        if (!data) {
-          // template failed to load (getTemplate already reported it): drop the raw cloned element
-          if (idx >= 0) pipeline.value.splice(idx, 1);
-          return;
-        }
-        if (idx < 0) return;
-        template.value = data;
-        const protocol = $r.getDefaultValues(template.value.protocol);
-        const options = $r.getDefaultValues(template.value.options);
-        const newElm = { id: getUUID(), name: elm.name, value: { options, protocol }, template : data };
-        pipeline.value[idx]=newElm;
-        currentIndex.value = idx;
-        onChanged();
+    // Module dropped into the pipeline (cloned from the module lists): `clonedData` is the element
+    // vue-draggable-plus inserted into `pipeline`; replace it by a module with default values.
+    async function onPipelineAdded(ev) {
+      const elm = ev.clonedData;
+      if (!elm) return;
+      const data = await $r.getTemplate(elm.name);
+      // the list may have changed during the await: find the dropped placeholder by identity
+      const idx = pipeline.value.findIndex((x) => toRaw(x) === toRaw(elm));
+      if (!data) {
+        // template failed to load (getTemplate already reported it): drop the raw cloned element
+        if (idx >= 0) pipeline.value.splice(idx, 1);
+        return;
       }
-      if(ev.moved) {
-        currentIndex.value = ev.moved.newIndex;
-      }
+      if (idx < 0) return;
+      template.value = data;
+      const protocol = $r.getDefaultValues(template.value.protocol);
+      const options = $r.getDefaultValues(template.value.options);
+      const newElm = { id: getUUID(), name: elm.name, value: { options, protocol }, template : data };
+      pipeline.value[idx]=newElm;
+      currentIndex.value = idx;
+      onChanged();
+    }
+    // Module reordered within the pipeline by drag and drop: keep it selected.
+    function onPipelineMoved(ev) {
+      currentIndex.value = ev.newDraggableIndex ?? ev.newIndex;
     }
     async function onDoubleClick(name) {
         if (props.disable) return;
@@ -389,7 +386,8 @@ export default defineComponent({
       confirmDialogDelete,
       onChangedDir,
       handleClone,
-      onPipelineChanged,
+      onPipelineAdded,
+      onPipelineMoved,
     };
   }
 });

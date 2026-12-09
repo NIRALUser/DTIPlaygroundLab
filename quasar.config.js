@@ -11,9 +11,7 @@ export default defineConfig((ctx) => {
     // app boot file (/src/boot)
     // --> boot files are part of "main.js"
     // https://quasar.dev/quasar-cli-vite/boot-files
-    boot: [
-      'showdown',
-    ],
+    boot: [],
 
     // https://quasar.dev/quasar-cli-vite/quasar-config-file#css
     css: [
@@ -43,9 +41,9 @@ export default defineConfig((ctx) => {
 
       vueRouterMode: 'hash', // available values: 'hash', 'history'
 
-      // @quasar/app-vite v3 defaults this to false; the third-party components
-      // (vue-prism-editor, vuedraggable, vue-showdown) are written with the Options API.
-      vueOptionsAPI: true,
+      // The app's components and its third-party Vue components (vue-draggable-plus) use the
+      // Composition API only, so the Options API is compiled out (@quasar/app-vite v3 default).
+      vueOptionsAPI: false,
 
       // @quasar/app-vite v3 only injects the "@/" alias; keep the v1 aliases this code imports from.
       alias: {
@@ -61,10 +59,6 @@ export default defineConfig((ctx) => {
         strict: false,
         // `tsc` (CI type check) needs a `*.vue` module declaration.
         vueShim: true,
-        extendTsConfig (tsConfig) {
-          // vue-showdown's package.json "exports" hide its typings from "bundler" module resolution
-          tsConfig.compilerOptions.paths['vue-showdown'] = [ './../node_modules/vue-showdown/dist/vue-showdown.d.ts' ]
-        },
       },
 
       // publicPath: '/',

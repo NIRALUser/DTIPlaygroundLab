@@ -21,13 +21,11 @@
                   
                     <div class="row">
                           <div class="q-pt-none leftpanel col-4 gt-xs">
-                              <draggable
-                                :list="favorites.val"
+                              <VueDraggable
+                                v-model="favorites.val"
                                 :group="{ name: 'files', put:true}"
-                                itemKey="path"
                               >
-                                <template #item="{element:file}">
-                                  <div class="favorite row">
+                                  <div v-for="file in favorites.val" :key="file.path" class="favorite row">
                                     <div class="col-12">
                                           <q-item dense clickable>
                                             <q-item-section>
@@ -55,9 +53,7 @@
                                           </q-item>
                                     </div>
                                   </div>
-                                </template>
-
-                              </draggable>
+                              </VueDraggable>
                           </div>
                           <div class="q-pt-none navigator-scroll col-sm-8 col-xs-12">
                             <q-scroll-area class="scrollarea">
@@ -77,7 +73,7 @@
 import { defineComponent, onMounted, ref, watch, reactive } from 'vue';
 import RemoteFileNavigator from 'src/components/RemoteFileNavigator.vue';
 import { ParentNameFromPath } from 'src/utils';
-import draggable from 'vuedraggable';
+import { VueDraggable } from 'vue-draggable-plus';
 
 export default defineComponent({
   props: { 
@@ -107,7 +103,7 @@ export default defineComponent({
     }
   },
   components: { RemoteFileNavigator, 
-                draggable },
+                VueDraggable },
   setup (props, ctx) {
     const isOpen = ref(false);
     const selectedFiles = ref<any[]>([]);
