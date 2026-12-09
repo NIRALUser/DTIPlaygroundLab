@@ -1,271 +1,148 @@
-
 <template>
-  <div class="noselect q-pa-md">
-    <div class="col">
-        Current Directory : {{ currentRoot }}
+  <div class="remote-file-navigator column no-wrap">
+    <div class="row no-wrap items-center q-px-xs">
+      <q-btn flat dense round size="sm" icon="arrow_upward" aria-label="Parent folder" :disable="currentRoot === '/'" @click="goUp" />
+      <div class="col ellipsis text-caption text-grey-8" :title="currentRoot">{{ currentRoot }}</div>
+      <q-btn flat dense round size="sm" icon="refresh" aria-label="Reload" @click="changeRoot(currentRoot)" />
     </div>
-    <div v-if="errorMessage" class="col text-negative">
-        {{ errorMessage }}
-    </div>
-    <div>
-          <div class="truncate row">
-            <!-- drag source only: files are cloned into e.g. the favorites list; no in-list reordering -->
-            <VueDraggable
-               :model-value="visibleFiles"
-               :sort="false"
-               :group="{ name: 'files', pull: 'clone' , put:false}"
-            >
-                  <div v-for="file in visibleFiles" :key="file.path" :class="{ 'col-md-6 col-sm-6 col-xs-12' : !singlecolumn, 'col-12': singlecolumn }">
-                   <template v-if="file.is_dir">
-                       <div @click.ctrl = "addSelection($event,file)"
-                           @click.meta = "addSelection($event,file)"
-                            @click.shift = "addSelectionUntil($event,file)"
-                            @click.left.exact = "onFileSelected($event,file)"
-                            @dblclick="changeRoot(file.path)"
-                            :class =" { 'truncate hover' : true, 'selected' : selectedFiles.map((x) => x.path).includes(file.path) }">
-                           <q-icon name="folder" color="orange"/>
-                           <a  class='overflow-hidden'>{{ file.name }}</a>
-                       </div>
-                   </template>
-                   <template v-else>
-                      <div @click.ctrl = "addSelection($event,file)"
-                           @click.meta = "addSelection($event,file)"
-                           @click.shift = "addSelectionUntil($event,file)"
-                           @click.left.exact = "onFileSelected($event,file)"
-                           @dblclick="$emit('open-file',file.path)"
-                           :class =" { 'truncate hover' : true, 'selected' : selectedFiles.map((x) => x.path).includes(file.path) }">
-                        <q-icon name="description" color="green"/>
-                        <a >{{ file.name }}</a>
-                      </div>
-                   </template>
-                  </div>
-            </VueDraggable>
-         </div>
-<!--          <div class="truncate row">
-                  <div :class="{ 'col-md-6 col-sm-12 col-xs-12' : !singlecolumn, 'col-12': singlecolumn }" v-for="file in files" :key="file.path">
-                   <template v-if="file.is_dir">
-                       <div @click="addSelection($event, file)"
-                            @click.ctrl = "addSelection($event,file)"
-                            @click.shift = "addSelectionUntil($event,file)"
-                            @click.left.exact = "onFileSelected($event,file)"
-                            @dblclick="changeRoot(file.path)"
-                            :class =" { 'truncate hover' : true, 'selected' : selectedFiles.map((x) => x.path).includes(file.path) }">
-                           <q-icon name="folder" color="orange"/>
-                           <a  class='overflow-hidden'>{{ file.name }}</a>
-                       </div>
-                   </template>
-                   <template v-else>
-                      <div @click.ctrl = "addSelection($event,file)"
-                           @click.shift = "addSelectionUntil($event,file)"
-                           @click.left.exact = "onFileSelected($event,file)"
-                           @dblclick="$emit('open-file',file.path)"
-                           :class =" { 'truncate hover' : true, 'selected' : selectedFiles.map((x) => x.path).includes(file.path) }">
-                        <q-icon name="description" color="green"/>
-                        <a >{{ file.name }}</a>
-                      </div>
-                   </template>
-                  </div>
-         </div> -->
-    </div>
+    <div v-if="errorMessage" class="text-negative text-caption q-px-sm">{{ errorMessage }}</div>
+    <FileList ref="list" class="col" :items="items" :selected="selectedFiles.map((f) => f.path)" :focus="focus"
+              :multiple="multiple" :selectable="isSelectable"
+              @row-click="onRowClick" @row-dblclick="onRowDblClick" @row-check="onRowCheck" @list-keydown="onKeydown" />
   </div>
 </template>
 
 <script lang="ts">
+// Compact server folder browser (a single list; used by the module editor). Double-click opens a folder or emits
+// 'open-file' with the path of a file. Emits 'changed-dir' / 'update:root' when the folder changes and
+// 'update:modelValue' with the selected entries. changeRoot(path) and currentRoot are exposed.
+import { computed, defineComponent, onMounted, ref, watch } from 'vue';
+import FileList from './files/FileList.vue';
+import type { FileEntry, ViewEntry } from 'src/files/entries';
+import { normalizeExtensions, viewEntries } from 'src/files/entries';
+import { clickSelect, emptySelection, moveFocus, Selection, toggleSelect } from 'src/files/selection';
+import { baseName, parentOf } from 'src/files/paths';
+import { errorText } from 'src/files/listing';
+import { serverFiles } from 'src/files/remote';
 
-import { defineComponent, onMounted, ref, computed, watch } from 'vue';
-import { useQuasar } from 'quasar';
-import { useClientStore } from 'src/stores/dtiplayground';
-import type { DirEntry } from 'src/api/files';
-import lodash from 'lodash';
-import { VueDraggable } from 'vue-draggable-plus';
-
-// An entry of /api/v1/files (is_real is false for the '..' entry).
-type RemoteFile = DirEntry & { is_real?: boolean, [key: string]: any };
+type RemoteFile = FileEntry & { is_real?: boolean };
 
 export default defineComponent({
+  name: 'RemoteFileNavigator',
+  components: { FileList },
   props: {
-    modelValue: {
-      type: Array,
-      required: false,
-    },
-    cols: {
-      type: Number,
-      required: false,
-      default: 1
-    },
-    root: {
-      type: String,
-      required: false,
-      default: '/',
-    },
-    multiple: {
-      type: Boolean,
-      required: false,
-      default: false,
-    },
-    directory: {
-      type: Boolean,
-      required: false,
-      default: false,
-    },
-    extensions: {
-      type: Array,
-      default: null,
-    },
-    singlecolumn: {
-      type: Boolean,
-      default: false,
-    }
+    modelValue: { type: Array, required: false },
+    cols: { type: Number, required: false, default: 1 }, // unused (kept for compatibility)
+    root: { type: String, required: false, default: '/' },
+    multiple: { type: Boolean, required: false, default: false },
+    directory: { type: Boolean, required: false, default: false },
+    extensions: { type: Array, default: null },
+    singlecolumn: { type: Boolean, default: false }, // the list is always one column now
   },
-  components: {
-    VueDraggable,
-  },
-  setup (props, ctx) {
-    const $c = useClientStore();
-    const $q = useQuasar();
+  emits: ['update:modelValue', 'changed-dir', 'update:root', 'open-file'],
+  setup(props, ctx) {
     const files = ref<RemoteFile[]>([]);
     const currentRoot = ref<string>(props.root);
-    const selectedFiles = ref<RemoteFile[]>([]);
     const errorMessage = ref<string | null>(null);
-    const root_computed = computed(() => props.root);
-    let requestCounter = 0;
+    const selection = ref<Selection>(emptySelection());
+    const focus = ref(-1);
+    const list = ref<InstanceType<typeof FileList> | null>(null);
+    let request = 0;
     let pendingRoot: string | null = null;
 
-    // normalized extension list ('.nrrd', '.nii.gz', ...) or null for no filtering
-    const normalizedExtensions = computed(() => {
-      if (!props.extensions || props.extensions.length === 0) return null;
-      return props.extensions.map((e: any) => {
-        const ext = String(e).toLowerCase();
-        return ext.startsWith('.') ? ext : '.' + ext;
-      });
-    });
-    const visibleFiles = computed(() => {
-      const exts = normalizedExtensions.value;
-      if (!exts) return files.value;
-      return files.value.filter((f) => f.is_dir || exts.some((ext) => String(f.name).toLowerCase().endsWith(ext)));
+    const items = computed(() => viewEntries(files.value, {
+      extensions: normalizeExtensions(props.extensions as unknown[] | null), onlyMatching: true,
+    }));
+    const isSelectable = (v: ViewEntry) => (props.directory ? v.entry.is_dir : !v.entry.is_dir);
+    const selItems = computed(() => items.value.map((v) => ({ path: v.entry.path, selectable: isSelectable(v) })));
+    const selectedFiles = computed<RemoteFile[]>(() => {
+      const byPath = new Map(files.value.map((f) => [f.path, f]));
+      return selection.value.paths.map((p) => byPath.get(p)).filter((f): f is RemoteFile => !!f)
+        .map((f) => ({ ...f, is_real: true }));
     });
 
-    function isSelectable(file: RemoteFile) {
-      if (!file.is_real) return false;
-      return props.directory ? !!file.is_dir : !file.is_dir;
-    }
-
-    async function loadDir (rootdir: string, emitChange: boolean) {
-      const reqId = ++requestCounter;
+    async function loadDir(rootdir: string, emitChange: boolean, select?: string) {
+      const req = ++request;
       pendingRoot = rootdir;
-      let resp: any;
+      let entries: FileEntry[];
       try {
-        const client = await $c.client;
-        resp = await client.listFiles(rootdir);
-      } catch (e: any) {
-        if (reqId !== requestCounter) return; // stale
+        entries = await serverFiles.list(rootdir, true);
+      } catch (e) {
+        if (req !== request) return;
         pendingRoot = null;
-        // keep the previous listing, show the error
-        const detail = e?.response?.data?.msg || e?.response?.data?.detail || e?.message || String(e);
-        errorMessage.value = `Cannot list ${rootdir}: ${detail}`;
-        $q.notify({ type: 'negative', message: errorMessage.value });
+        errorMessage.value = `Cannot list ${rootdir}: ${errorText(e)}`;
         return;
       }
-      if (reqId !== requestCounter) return; // a newer request superseded this one
+      if (req !== request) return;
       pendingRoot = null;
       errorMessage.value = null;
-      selectedFiles.value = [];
+      selection.value = emptySelection();
+      focus.value = -1;
       currentRoot.value = rootdir;
-      files.value = resp.data;
+      files.value = entries;
+      if (select) {
+        const i = items.value.findIndex((v) => v.entry.name === select);
+        if (i >= 0) { focus.value = i; list.value?.scrollTo(i); }
+      }
       if (emitChange) {
         ctx.emit('changed-dir', currentRoot.value);
         ctx.emit('update:root', currentRoot.value);
       }
     }
-    function changeRoot (rootdir: string) {
+    function changeRoot(rootdir: string) {
       return loadDir(rootdir, true);
     }
-    function onFileSelected (_ev: Event, file: RemoteFile) {
-      selectedFiles.value = [];
-      if (!isSelectable(file)) return;
-
-      selectedFiles.value.push(file);
+    function goUp() {
+      loadDir(parentOf(currentRoot.value), true, baseName(currentRoot.value));
     }
-    function addSelection(_ev: Event, file: RemoteFile) {
-      if (!props.multiple) return
-      if (!isSelectable(file)) return;
-      // toggle: ctrl/meta-click on a selected entry deselects it
-      if (selectedFiles.value.some((x) => x.path === file.path)) {
-        selectedFiles.value = selectedFiles.value.filter((x) => x.path !== file.path);
-      } else {
-        selectedFiles.value = selectedFiles.value.concat(file);
+    function onRowClick(index: number, ev: MouseEvent) {
+      focus.value = index;
+      selection.value = clickSelect(selItems.value, selection.value, index, props.multiple,
+        { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey });
+    }
+    function onRowCheck(index: number) {
+      selection.value = toggleSelect(selItems.value, selection.value, index);
+    }
+    function onRowDblClick(index: number) {
+      const v = items.value[index];
+      if (!v) return;
+      if (v.entry.is_dir) changeRoot(v.entry.path); else ctx.emit('open-file', v.entry.path);
+    }
+    function onKeydown(ev: KeyboardEvent) {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        const i = moveFocus(items.value.length, focus.value, ev.key === 'ArrowDown' ? 1 : -1);
+        if (i >= 0) {
+          focus.value = i;
+          selection.value = clickSelect(selItems.value, selection.value, i, props.multiple, { shift: ev.shiftKey });
+          list.value?.scrollTo(i);
+        }
+      } else if (ev.key === 'Enter' && focus.value >= 0) {
+        ev.preventDefault();
+        onRowDblClick(focus.value);
+      } else if (ev.key === 'Backspace') {
+        ev.preventDefault();
+        goUp();
       }
     }
-    function addSelectionUntil(ev: Event, file: RemoteFile) {
-      if (!props.multiple) return;
-      ev.preventDefault();
-      const list = visibleFiles.value;
-      let flist: RemoteFile[] = [];
-      const previousIndex = selectedFiles.value.length > 0
-        ? list.findIndex((x) => x.path === selectedFiles.value[selectedFiles.value.length - 1].path)
-        : -1;
-      const currentIndex = list.findIndex((x) => x.path === file.path);
-      if (previousIndex >= 0 && currentIndex >= 0) {
-        const minIdx = Math.min(previousIndex, currentIndex);
-        const maxIdx = Math.max(previousIndex, currentIndex) + 1;
-        const slice = list.slice(minIdx, maxIdx);
-        flist = selectedFiles.value.concat(slice);
-      } else {
-        flist = selectedFiles.value.concat(file);
-      }
-      flist = lodash.uniqBy(flist.filter(isSelectable), 'path');
-      selectedFiles.value = flist;
-    }
 
-    watch(selectedFiles, () => {
-      ctx.emit('update:modelValue', selectedFiles.value);
-    });
-    watch(root_computed, (nv)=> {
-      // skip when the parent just echoes back the directory we already show
-      // (or are loading), to avoid a duplicate fetch
+    watch(selectedFiles, (nv) => { ctx.emit('update:modelValue', nv); });
+    watch(() => props.root, (nv) => {
+      // skip the echo of the folder already shown (or being loaded)
       if (nv === currentRoot.value && pendingRoot === null) return;
       if (nv === pendingRoot) return;
       changeRoot(nv);
     });
-    onMounted(() => {
-      loadDir(props.root, false);
-    });
-    return {
-      currentRoot,
-      files,
-      visibleFiles,
-      errorMessage,
-      changeRoot,
-      onFileSelected,
-      addSelection,
-      addSelectionUntil,
-      selectedFiles,
-    };
-  }
+    onMounted(() => { loadDir(props.root, false); });
+    return { files, currentRoot, errorMessage, selectedFiles, focus, items, list, isSelectable, changeRoot, goUp,
+      onRowClick, onRowCheck, onRowDblClick, onKeydown };
+  },
 });
 </script>
 
-<style>
-
-.hover {
-  color: #0000;
-  background:
-    linear-gradient(90deg,#1095c1 50%,#000 0)
-    var(--_p,100%)/200% no-repeat;
-  -webkit-background-clip: text;
-          background-clip: text;
-/*  transition: .1s;*/
-}
-.hover:hover {
-  --_p: 0%;
-}
-
-.selected {
-
-  opacity: 0.5;
-}
-.scroll-y {
+<style scoped>
+.remote-file-navigator {
   height: 100%;
-  overflow-y: auto;
+  min-height: 200px;
 }
 </style>

@@ -46,11 +46,9 @@
                        <template v-slot:before>
                           <div class="row">
                                       <div class="col-12">
-                                               <q-scroll-area class="file-navigator-single" visible>
-                                                 <div class="col-4">
-                                                    <RemoteFileNavigator  :root="currentDir" singlecolumn v-on:open-file="onFileOpen" v-on:changed-dir="onChangedDir"/>
-                                                 </div>
-                                               </q-scroll-area>
+                                               <div class="file-navigator-single">
+                                                    <RemoteFileNavigator  :root="currentDir" v-on:open-file="onFileOpen" v-on:changed-dir="onChangedDir"/>
+                                               </div>
                                        </div>
                           </div>
                         </template>

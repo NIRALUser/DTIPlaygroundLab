@@ -1,7 +1,6 @@
 <template>
       <div>
         <ConfirmDialog ref="confirmDialogDelete" v-model="confirmed"/>
-        <RemoteFileSelectDialog :root="root" v-on:changed-dir="onChangedDir" ref="fileDialog" v-model="selectedFiles"/>
           <div class="row">
                 <div><q-btn  :disable="disable"
                              color="primary" 
@@ -164,7 +163,6 @@
 import { defineComponent, onMounted, watch, ref, toRaw, PropType } from 'vue';
 import { storeToRefs } from 'pinia';
 import { download, getUUID, moveArrayElement } from 'src/utils';
-import RemoteFileSelectDialog from 'src/components/RemoteFileSelectDialog.vue';
 import ConfirmDialog from 'src/components/ConfirmDialog.vue';
 import AutoForm from 'src/components/AutoForm.vue';
 import type { PipelinePageConfig } from './types';
@@ -196,7 +194,6 @@ export default defineComponent({
   },
   components: {  
     AutoForm,
-    RemoteFileSelectDialog,
     ConfirmDialog,
     VueDraggable,
   },
@@ -209,8 +206,6 @@ export default defineComponent({
     const template = ref<any | null>(null);
     const confirmed = ref<boolean>(false);
     const localFile = ref<FileList | null>(null);
-    const selectedFiles = ref<any[]>([]);
-    const fileDialog = ref<InstanceType<typeof RemoteFileSelectDialog> | null>(null);
     const fileInput = ref<QInput | null>(null);
     const confirmDialogDelete = ref<InstanceType<typeof ConfirmDialog> | null>(null);
     const { app, 
@@ -373,8 +368,6 @@ export default defineComponent({
       openFile,
       confirmed,
       localFile,
-      selectedFiles,
-      fileDialog,
       fileInput,
       moveUp,
       moveDown,

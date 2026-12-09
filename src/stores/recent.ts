@@ -10,6 +10,8 @@ import { defineStore } from 'pinia';
 
 export const RECENT_MAX = 10;
 export const RECENT_STORAGE_KEY = 'dtiplayground.recent';
+// folders where a selection was made in the server file browser
+export const RECENT_FILES_KIND = 'files';
 
 export type RecentLists = Record<string, string[]>;
 
