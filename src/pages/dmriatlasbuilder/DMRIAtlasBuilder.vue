@@ -38,6 +38,10 @@
               @click="execute">Execute</q-btn>
         <q-btn v-if="running" flat color="red" 
               @click="abort">Cancel</q-btn>
+        <q-btn flat no-caps color="primary" icon="fact_check" label="Open QC Results"
+              :disable="!outputDir" :to="qcLink">
+          <q-tooltip>{{ outputDir ? `QC results of ${outputDir}` : 'Set the output directory first' }}</q-tooltip>
+        </q-btn>
 
       </div>
       <div>
@@ -94,7 +98,7 @@
                 <template v-slot:after>
                     <div>
                         <q-footer class="bg-white text-black">
-                          <LogBox v-if="logtext.length > 0" v-model="logtext" ref="logBox" :title="`Execution Log :${parameters.execution.m_OutputPath}/log.txt`"/>
+                          <LogText v-if="logtext.length > 0" :text="logtext" :title="`Execution Log: ${logFilePath}`" height="240px"/>
                         </q-footer>
                     </div>
                 </template>
@@ -106,12 +110,14 @@
 
 <script lang='ts'>
 
-import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
+import { defineComponent, ref, computed, onBeforeMount, onMounted, onUnmounted, watch } from 'vue';
 import lodash from 'lodash';
 import HBuild from './hbuild/HBuild.vue';
 import AutoForm from 'src/components/AutoForm.vue';
 import EditableTable from 'src/components/EditableTable.vue';
-import LogBox from '/src/components/LogBox.vue';
+import LogText from 'src/components/LogText.vue';
+import { qcResultsLocation } from 'src/pipeline/links';
+import { atlasOutputDir } from './links';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
 import { useClientStore, useInterval,useGlobalNotification , useGlobalVariables } from 'src/stores/dtiplayground';
@@ -125,11 +131,10 @@ export default defineComponent({
                 HBuild, 
                 AutoForm,
                 EditableTable,
-                LogBox
+                LogText
               },
   setup () {
     const $r = useDMRIAtlas();
-    const logBox = ref(null);
     const hasRun = ref(false);
     const $c = useClientStore();
     const $q = useQuasar();
@@ -154,6 +159,7 @@ export default defineComponent({
             inProgress : running, 
             isSuccessful: success, 
             logText: logtext, 
+            logFilePath,
             progressMessage : message, 
             isFailed: failed 
     } = storeToRefs($r);
@@ -228,6 +234,9 @@ export default defineComponent({
       await $r.executeDMRIAtlasBuilder(payload);
       execution_command.value = `dmriatlas build-dir ${parameters.value.execution.m_OutputPath}`;
     }
+    // link to the QC results page of the output folder (like the dmriprep / fiber profile run pages)
+    const outputDir = computed(() => atlasOutputDir(parameters.value));
+    const qcLink = computed(() => (outputDir.value ? qcResultsLocation(outputDir.value) : { path: '/qc' }));
     function copyExecutionCommand() {
       navigator.clipboard.writeText(execution_command.value);
       $q.notify({message: 'Execution command copied to Clipboard', timeout: 1000, color : 'green'});
@@ -336,7 +345,9 @@ export default defineComponent({
       greedy,
       tab,
       logtext,
-      logBox,
+      logFilePath,
+      outputDir,
+      qcLink,
       running,
       success,
       failed,
