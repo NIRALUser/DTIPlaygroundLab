@@ -32,6 +32,15 @@
               @click="execute">Execute</q-btn>
         <q-btn v-if="inProgress" flat color="red" 
               @click="abort">Cancel</q-btn>
+        <q-btn flat no-caps color="primary" icon="fact_check" label="Open QC Results"
+              :disable="!outputDir" :to="qcLink">
+          <q-tooltip>{{ outputDir ? `QC results of ${outputDir}` : 'Set the output directory first' }}</q-tooltip>
+        </q-btn>
+        <q-btn v-if="config.tractViewerLink" flat no-caps color="primary" icon="timeline"
+              label="Open fibers in tract viewer" :disable="!outputDir" :loading="findingFibers"
+              @click="openFibers">
+          <q-tooltip>Parameterized fibers of the run in {{ outputDir || 'the output directory' }}, in the tract viewer</q-tooltip>
+        </q-btn>
       </div>
       <div>
         <q-tabs
@@ -59,7 +68,7 @@
                           <q-item dense>
                             <q-item-section>
                               <q-input dense v-model="execution_command" label="Commandline Execution Command"> 
-                                <template v-slot:append="props">
+                                <template v-slot:append>
                                    <q-btn flat color="primary" icon="content_copy" @click="copyExecutionCommand" label="Copy"/>
                                    <q-tooltip>Copy execution command for command line execution</q-tooltip>
                                 </template>
@@ -77,7 +86,7 @@
                 <template v-slot:after>
                     <div>
                         <q-footer class="bg-white text-black">
-                          <LogBox v-if="logText.length > 0" v-model="logText" ref="logBox" :title="`Execution Log :${logFilePath}`"/>
+                          <LogText v-if="logText.length > 0" :text="logText" :title="`Execution Log: ${logFilePath}`" height="240px"/>
                         </q-footer>
                     </div>
                 </template>
@@ -93,7 +102,9 @@ import { defineComponent, PropType, ref, onBeforeMount, onMounted, onUnmounted, 
 import lodash from 'lodash';
 import PipelineProtocols from './PipelineProtocols.vue';
 import AutoForm from 'src/components/AutoForm.vue';
-import LogBox from '/src/components/LogBox.vue';
+import LogText from 'src/components/LogText.vue';
+import { useRouter } from 'vue-router';
+import { findParameterizedFiberDirs, outputDirOf, qcResultsLocation, tractViewerLocation } from './links';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
 import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
@@ -109,14 +120,13 @@ export default defineComponent({
   components: {
                 PipelineProtocols,
                 AutoForm,
-                LogBox
+                LogText
               },
   setup (props, ctx) {
     const $r = props.config.useStore();
     const prefix = props.config.storagePrefix;
     const key = (name: string) => `${prefix}-${name}`;
     const validate = (params: any) => props.config.validate(params);
-    const logBox = ref(null);
     const hasRun = ref(false);
     const $c = useClientStore();
     const $q = useQuasar();
@@ -140,7 +150,7 @@ export default defineComponent({
 
 
     function onProtocolsChanged(val) {
-      saveCacheItemsProtocols();
+      saveCacheItemsPipeline();
     }
     function onOptionsChanged(val) {
       saveCacheItemsOptions();
@@ -168,6 +178,37 @@ export default defineComponent({
 
     async function abort(ev) {
       await $r.cancel();
+    }
+    // links to the pages that show the output of the run
+    const router = useRouter();
+    const outputDir = computed(() => outputDirOf(io.value));
+    const qcLink = computed(() => (outputDir.value ? qcResultsLocation(outputDir.value) : { path: '/qc' }));
+    const findingFibers = ref(false);
+    async function openFibers() {
+      const dir = outputDir.value;
+      if (!dir) return;
+      findingFibers.value = true;
+      let found: string[] = [];
+      try {
+        found = await findParameterizedFiberDirs(dir);
+      } finally {
+        findingFibers.value = false;
+      }
+      if (found.length === 0) {
+        $q.notify({ message: `No parameterized_fibers folder below ${dir} (written by EXTRACT_Profile when the run has finished)`,
+          timeout: 10000, color: 'orange', actions: [{ icon: 'close' }] });
+        return;
+      }
+      if (found.length === 1) {
+        router.push(tractViewerLocation(found[0]));
+        return;
+      }
+      $q.dialog({
+        title: 'Parameterized fibers',
+        message: 'Several folders of parameterized fibers were found:',
+        options: { type: 'radio', model: found[0], items: found.map((f) => ({ label: f.slice(dir.length + 1) || f, value: f })) },
+        cancel: true,
+      }).onOk((folder: string) => router.push(tractViewerLocation(folder)));
     }
     function copyExecutionCommand(ev) {
       navigator.clipboard.writeText(execution_command.value);
@@ -254,7 +295,10 @@ export default defineComponent({
       abort,
       logText,
       logFilePath,
-      logBox,
+      outputDir,
+      qcLink,
+      findingFibers,
+      openFibers,
       inProgress,
       isSuccessful,
       isFailed,

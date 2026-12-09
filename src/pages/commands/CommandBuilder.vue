@@ -40,6 +40,42 @@
           </div>
         </div>
 
+        <div class="row items-center q-gutter-sm q-mt-xs">
+          <q-select dense outlined clearable v-model="presetName" :options="presetOptions" label="Preset"
+                    class="preset-select" :disable="!presetOptions.length"
+                    :hint="presetOptions.length ? '' : `No preset of ${tool} ${command} yet`" />
+          <q-btn dense flat no-caps color="primary" icon="file_open" label="Load" :disable="!presetName" @click="loadPreset">
+            <q-tooltip>Set the options of the form to the preset</q-tooltip>
+          </q-btn>
+          <q-btn dense flat no-caps color="primary" icon="save" label="Save as…" :disable="!schema" @click="savePreset">
+            <q-tooltip>Save the options of the form as a named preset of {{ tool }} {{ command }} (in this browser)</q-tooltip>
+          </q-btn>
+          <q-btn dense flat no-caps color="negative" icon="delete" label="Delete" :disable="!presetName" @click="removePreset" />
+          <q-space />
+          <q-btn v-if="tool === 'dmriprep'" dense flat no-caps color="primary" icon="settings_backup_restore"
+                 label="Load settings from batch.yml" :loading="loadingBatch" @click="openBatchDialog">
+            <q-tooltip>Select the output folder of a dmriprep batch: its batch/batch.yml (and manifest) fill the
+              options of the bids or run-batch command that made it</q-tooltip>
+          </q-btn>
+          <RemoteFileSelectDialog ref="batchDialog" directory :root="batchRoot" @changed-dir="batchRoot = $event"
+                                  @update:model-value="onBatchFolderSelected" />
+        </div>
+
+        <q-banner v-if="batchReport" dense rounded class="bg-grey-2 q-mt-sm">
+          <div class="text-subtitle2">Loaded from {{ batchReport.settingsFile }} ({{ batchReport.tool }} {{ batchReport.command }})</div>
+          <div v-for="(m, i) in batchReport.mapped" :key="'m' + i" class="text-caption">
+            <q-icon name="check" color="positive" /> {{ m.key }} → {{ m.global ? `${batchReport.tool} option ` : '' }}{{ m.dest }}<template
+              v-if="m.value">: <code>{{ m.value }}</code></template>
+          </div>
+          <div v-for="(u, i) in batchReport.unmapped" :key="'u' + i" class="text-caption">
+            <q-icon name="block" color="orange-9" /> not mapped: {{ u.key }} ({{ u.reason }})
+          </div>
+          <div v-for="(n, i) in batchReport.notes" :key="'n' + i" class="text-caption text-grey-8">{{ n }}</div>
+          <template v-slot:action>
+            <q-btn flat dense no-caps label="Dismiss" @click="batchReport = null" />
+          </template>
+        </q-banner>
+
         <template v-if="schema">
           <div class="q-mt-sm text-body2">{{ schema.help }}</div>
           <q-expansion-item v-if="schema.description" dense dense-toggle switch-toggle-side label="Description"
@@ -138,6 +174,10 @@
 
 <script lang="ts">
 import { computed, defineComponent, onMounted, reactive, ref, watch } from 'vue';
+import RemoteFileSelectDialog from 'src/components/RemoteFileSelectDialog.vue';
+import { applyPreset, deletePreset, loadPresetStore, presetNames, PresetStore, savePresetStore, setPreset } from 'src/commands/presets';
+import { BatchSettingsMapping, loadBatchSettings } from 'src/commands/batchSettings';
+import { settingsPath } from 'src/batch/layout';
 import { useRoute, useRouter } from 'vue-router';
 import { copyToClipboard, useQuasar } from 'quasar';
 import schemaData from 'src/data/command-schemas.json';
@@ -158,7 +198,7 @@ const GLOBAL_DESTS = ['config_dir', 'log', 'no_log_timestamp', 'no_verbosity'];
 
 export default defineComponent({
   name: 'CommandBuilder',
-  components: { CommandField },
+  components: { CommandField, RemoteFileSelectDialog },
   setup() {
     const $q = useQuasar();
     const route = useRoute();
@@ -215,6 +255,92 @@ export default defineComponent({
     function resetValues() {
       if (schema.value) allValues[key.value] = initialValues(schema.value);
       allGlobals[tool.value] = {};
+    }
+
+    // named presets of the command (localStorage)
+    const presetStore = ref<PresetStore>(loadPresetStore(localStorage));
+    const presetName = ref<string | null>(null);
+    const presetOptions = computed(() => presetNames(presetStore.value, key.value));
+    watch(key, () => { presetName.value = null; });
+    function storePresets(next: PresetStore) {
+      presetStore.value = next;
+      if (!savePresetStore(localStorage, next)) $q.notify({ message: 'The presets could not be saved (browser storage full or disabled)', type: 'negative' });
+    }
+    function loadPreset() {
+      const name = presetName.value;
+      const preset = name ? presetStore.value[key.value]?.[name] : undefined;
+      if (!preset || !schema.value) return;
+      const { values: v, dropped } = applyPreset(schema.value, preset);
+      allValues[key.value] = v;
+      allGlobals[tool.value] = { ...preset.globals };
+      $q.notify({ message: `Preset "${name}" loaded` + (dropped.length ? `; options no longer in ${tool.value} ${command.value} ignored: ${dropped.join(', ')}` : ''),
+        type: dropped.length ? 'warning' : 'positive', timeout: dropped.length ? 8000 : 1500 });
+    }
+    function savePreset() {
+      $q.dialog({
+        title: 'Save preset',
+        message: `Name of the preset of ${tool.value} ${command.value}`,
+        prompt: { model: presetName.value || '', type: 'text', isValid: (v: string) => !!v && !!v.trim() },
+        cancel: true,
+      }).onOk((raw: string) => {
+        const name = raw.trim();
+        const save = () => {
+          storePresets(setPreset(presetStore.value, key.value, name, values.value, globalValues.value));
+          presetName.value = name;
+          $q.notify({ message: `Preset "${name}" saved`, type: 'positive', timeout: 1500 });
+        };
+        if (presetStore.value[key.value]?.[name]) {
+          $q.dialog({ title: 'Replace preset', message: `Replace the preset "${name}"?`, cancel: true }).onOk(save);
+        } else {
+          save();
+        }
+      });
+    }
+    function removePreset() {
+      const name = presetName.value;
+      if (!name) return;
+      $q.dialog({ title: 'Delete preset', message: `Delete the preset "${name}" of ${tool.value} ${command.value}?`, cancel: true })
+        .onOk(() => {
+          storePresets(deletePreset(presetStore.value, key.value, name));
+          presetName.value = null;
+        });
+    }
+
+    // settings of an existing dmriprep batch (<out>/batch/batch.yml)
+    const batchDialog = ref<any>(null);
+    const batchRoot = ref('/');
+    const loadingBatch = ref(false);
+    const batchReport = ref<(BatchSettingsMapping & { settingsFile: string }) | null>(null);
+    function openBatchDialog() {
+      const out = String(values.value.output_dir ?? '').trim();
+      if (out && out.startsWith('/')) batchRoot.value = out.replace(/\/[^/]*\/?$/, '') || '/';
+      batchDialog.value?.openModal();
+    }
+    async function onBatchFolderSelected(files: any[]) {
+      const folder = Array.isArray(files) && files.length > 0 ? files[0]?.path : null;
+      if (!folder) return;
+      loadingBatch.value = true;
+      try {
+        const m = await loadBatchSettings(folder, schemas);
+        const s = m.command ? schemas.tools[m.tool]?.[m.command] : undefined;
+        if (!m.command || !s) {
+          batchReport.value = { ...m, command: m.command ?? '?', settingsFile: settingsPath(folder) };
+          $q.notify({ message: `${settingsPath(folder)}: the kind of batch could not be determined`, type: 'warning' });
+          return;
+        }
+        const k = `${m.tool}/${m.command}`;
+        allValues[k] = { ...initialValues(s), ...m.values };
+        allGlobals[m.tool] = { ...(allGlobals[m.tool] ?? {}), ...m.globals };
+        tool.value = m.tool;
+        command.value = m.command;
+        batchReport.value = { ...m, settingsFile: settingsPath(folder) };
+        $q.notify({ message: `Options of ${m.tool} ${m.command} set from ${settingsPath(folder)}`
+          + (m.unmapped.length ? ` (${m.unmapped.length} setting(s) not mapped)` : ''), type: 'positive', timeout: 2500 });
+      } catch (e: any) {
+        $q.notify({ message: e?.message || String(e), type: 'negative', timeout: 8000, actions: [{ icon: 'close', color: 'white' }] });
+      } finally {
+        loadingBatch.value = false;
+      }
     }
 
     // prefill from the route: /commands?tool=dmriprep&command=batch-status&output_dir=/data/out
@@ -318,7 +444,8 @@ export default defineComponent({
       schemas, toolOptions, tool, command, commandOptions, schema, ui, native, target, nativeMode, values, globalValues,
       setValue, setGlobalValue, resetValues, basicFields, advancedFields, advancedSetCount, slurmFields, globalFields,
       fieldErrors, errors, commandText, plainCommand, sbatch, threadsValue, copyCommand, serverVersion, schemaVersion,
-      versionMismatch,
+      versionMismatch, presetName, presetOptions, loadPreset, savePreset, removePreset, batchDialog, batchRoot, loadingBatch,
+      batchReport, openBatchDialog, onBatchFolderSelected,
     };
   },
 });
@@ -341,6 +468,9 @@ export default defineComponent({
   max-height: 300px;
   overflow: auto;
   margin: 0;
+}
+.preset-select {
+  min-width: 220px;
 }
 .sticky {
   position: sticky;

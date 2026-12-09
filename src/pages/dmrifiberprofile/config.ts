@@ -10,6 +10,7 @@ export const dmrifiberprofilePageConfig: PipelinePageConfig = {
   pipelineTabTooltip: 'Fiber profile module pipelining and protocol setup',
   validate: validateFiberProfileParams,
   commandLine: (io: any) => `dmrifiberprofile run -i ${io.input_datasheet} -p ${io.output_directory}/protocols.yml`,
+  tractViewerLink: true,
 };
 
 // Folder (below the output folder of a dmriprep batch) and name of the datasheet that

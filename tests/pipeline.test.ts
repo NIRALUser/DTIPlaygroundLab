@@ -188,3 +188,29 @@ describe('findBatchDatasheet', () => {
     expect(await findBatchDatasheet('', list)).toBeNull();
   });
 });
+
+describe('links from the run pages', async () => {
+  const links = await import('src/pipeline/links');
+  it('builds the QC results and tract viewer locations', () => {
+    expect(links.qcResultsLocation('/o')).toEqual({ path: '/qc', query: { dir: '/o' } });
+    expect(links.tractViewerLocation('/o/f')).toEqual({ path: '/dmriviewer', query: { tab: 'tract', folder: '/o/f' } });
+    expect(links.outputDirOf({ output_directory: ' /data/out/ ' })).toBe('/data/out');
+    expect(links.outputDirOf({ output_directory: null })).toBe('');
+    expect(links.outputDirOf(null)).toBe('');
+  });
+  it('finds the parameterized_fibers folders of a fiber profile run', async () => {
+    const tree: Record<string, string[]> = {
+      '/o': ['sheet/', 'log.txt', '.hidden/'],
+      '/o/sheet': ['00_EXTRACT_Profile/', '01_OTHER/'],
+      '/o/sheet/00_EXTRACT_Profile': ['parameterized_fibers/', 'x.csv'],
+      '/o/sheet/01_OTHER': ['a/'],
+      '/o/sheet/01_OTHER/a': ['parameterized_fibers/'],
+      '/o/.hidden': ['parameterized_fibers/'],
+    };
+    const list = async (p: string) => (tree[p] ?? []).map((n) => ({ name: n.replace(/\/$/, ''), path: `${p}/${n.replace(/\/$/, '')}`, is_dir: n.endsWith('/') }));
+    expect(await links.findParameterizedFiberDirs('/o', list)).toEqual(['/o/sheet/00_EXTRACT_Profile/parameterized_fibers']);
+    expect(await links.findParameterizedFiberDirs('/o', list, 4)).toEqual([
+      '/o/sheet/00_EXTRACT_Profile/parameterized_fibers', '/o/sheet/01_OTHER/a/parameterized_fibers']);
+    expect(await links.findParameterizedFiberDirs('', list)).toEqual([]);
+  });
+});

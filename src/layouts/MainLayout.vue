@@ -101,6 +101,12 @@ const linksList = [
     link: '#/commands'
   },
   {
+    title: 'Protocol Comparison',
+    caption: 'Differences between two protocol files (modules, parameters, order)',
+    icon: 'compare_arrows',
+    link: '#/protocols/compare'
+  },
+  {
     title: 'Running Processes',
     caption: 'Runs started from this UI',
     icon: 'memory',

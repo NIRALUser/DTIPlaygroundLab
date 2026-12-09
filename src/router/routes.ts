@@ -14,6 +14,7 @@ const routes: RouteRecordRaw[] = [
                { path: '/qc', component: () => import('pages/qc/QcResults.vue')},
                { path: '/batch', component: () => import('pages/batch/BatchDashboard.vue')},
                { path: '/commands', component: () => import('pages/commands/CommandBuilder.vue')},
+               { path: '/protocols/compare', component: () => import('pages/protocols/ProtocolCompare.vue')},
                { path: '/processes', component: () => import('pages/processes/Processes.vue')},
                { path: '/moduleeditor', component: () => import('pages/moduleeditor/ModuleEditor.vue')},
     ],

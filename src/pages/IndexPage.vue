@@ -2,7 +2,7 @@
   <q-page>
     <div class="row">
       <div class="col-12 text-center noselect">
-        <q-item v-for="(link, idx) in linksList" class="q-pa-none" clickable @click="pushTo(link.link)">
+        <q-item v-for="link in linksList" :key="link.link" class="q-pa-none" clickable @click="pushTo(link.link)">
           <q-item-section class="text-primary text-uppercase">
             <q-btn flat>{{ link.title}} </q-btn>
           </q-item-section>
@@ -67,6 +67,12 @@ const linksList = [
     caption: 'Build dmriprep batch and fiber profile analysis commands',
     icon: 'terminal',
     link: '/commands'
+  },
+  {
+    title: 'Protocol Comparison',
+    caption: 'Differences between two protocol files (modules, parameters, order)',
+    icon: 'compare_arrows',
+    link: '/protocols/compare'
   },
   {
     title: 'Running Processes',

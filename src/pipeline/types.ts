@@ -14,4 +14,6 @@ export interface PipelinePageConfig {
   validate: (io: any) => boolean;
   // Command line equivalent of the run, shown after Generate Protocols / Execute.
   commandLine: (io: any) => string;
+  // Show "Open fibers in tract viewer" (parameterized fibers of a dmrifiberprofile run).
+  tractViewerLink?: boolean;
 }
