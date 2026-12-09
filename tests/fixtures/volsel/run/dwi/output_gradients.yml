@@ -1,0 +1,208 @@
+- b_value: 0.0
+  baseline: true
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 0
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 0
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 1
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 1
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 2
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 2
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 3
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 3
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 4
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 4
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 5
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 5
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 6
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 6
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 0.0
+  baseline: true
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 7
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 7
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 8
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 8
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 9
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 10
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 10
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 11
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 11
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 12
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+- b_value: 1000.0
+  baseline: false
+  gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  index: 12
+  nifti_gradient:
+  - 0.0
+  - 0.0
+  - 1.0
+  original_index: 13
+  unit_gradient:
+  - 0.0
+  - 0.0
+  - 1.0

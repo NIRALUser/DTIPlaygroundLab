@@ -1,0 +1,14 @@
+/data/input/dwi.nrrd:
+- output:
+    image_path: /data/input/dwi.nrrd
+- module_name: SLICE_Check
+  output:
+    excluded_gradients_original_indexes:
+    - 9
+    output_directory: dwi/02_SLICE_Check
+    success: true
+- module_name: EDDYMOTION_Correct
+  output:
+    excluded_gradients_original_indexes: []
+    output_directory: dwi/03_EDDYMOTION_Correct
+    success: true

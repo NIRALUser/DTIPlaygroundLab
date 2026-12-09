@@ -51,7 +51,7 @@
                 label="DWI Header"
                 dense
               >
-                    <q-item dense v-for="(v,k) in imageMeta.meta.info">
+                    <q-item dense v-for="(v,k) in imageMeta.meta.info" :key="k">
                       <q-item-section side>{{k}}</q-item-section>
                       <q-item-section>{{v}}</q-item-section>
                     </q-item>
@@ -100,17 +100,155 @@
                       </template>
                     </q-table>
               </q-expansion-item> 
+              <q-expansion-item
+                v-model="qcOpen"
+                expand-icon-toggle
+                icon="rule"
+                header-class="text-accent bg-grey-3"
+                label="Suggest from QC"
+                :caption="qcCaption"
+                dense
+              >
+                <div class="q-pa-sm">
+                  <div class="text-caption text-grey-8 q-mb-xs">
+                    Pre-selects suspicious volumes from the QC files of a dmriprep run of this image. Review them below or
+                    in the thumbnails (marked "(QC)"); only accepted volumes are added to the selected gradients.
+                  </div>
+                  <div class="row items-center q-col-gutter-sm">
+                    <div class="col">
+                      <RemoteFileInput :root="root" v-on:changed-dir="onChangedDir" directory v-model="qcRoot" label="dmriprep run output folder"/>
+                    </div>
+                    <div class="col-auto">
+                      <q-btn color="primary" dense icon="auto_fix_high" label="Suggest from QC" :loading="qcLoading" :disable="!qcRoot" @click="runQcAnalysis"/>
+                    </div>
+                  </div>
+                  <div v-if="qcRootDerived" class="text-caption text-grey-7">Run folder found from the path of the loaded image.</div>
+
+                  <q-expansion-item dense dense-toggle icon="tune" label="Rules" class="q-mt-sm" header-class="text-grey-9">
+                    <div class="q-pa-sm">
+                      <div class="text-subtitle2">Eddy motion (EDDY_motion.tsv)</div>
+                      <div class="row items-center q-gutter-sm">
+                        <q-checkbox dense v-model="qcRules.fdEnabled" label="Framewise displacement >"/>
+                        <q-input dense type="number" step="0.1" style="width: 90px" suffix="mm" v-model.number="qcRules.fdMax" :disable="!qcRules.fdEnabled"/>
+                      </div>
+                      <div class="text-caption text-grey-7">FD is the motion from the previous volume: the volume after a jump is flagged too.</div>
+                      <div class="row items-center q-gutter-sm">
+                        <q-checkbox dense v-model="qcRules.outlierSlicesEnabled" label="Eddy outlier slices ≥"/>
+                        <q-input dense type="number" style="width: 90px" v-model.number="qcRules.outlierSlicesMin" :disable="!qcRules.outlierSlicesEnabled"/>
+                      </div>
+                      <div class="text-subtitle2 q-mt-sm">Neighboring DWI correlation (IMAGE_ndc.tsv)</div>
+                      <div class="row items-center q-gutter-sm">
+                        <span>Stage</span>
+                        <q-btn-toggle dense no-caps size="sm" v-model="qcRules.ndcStage" toggle-color="primary"
+                          :options="[{label: 'raw input', value: 'raw'}, {label: 'preprocessed', value: 'preprocessed'}]"/>
+                      </div>
+                      <div class="row items-center q-gutter-sm">
+                        <q-checkbox dense v-model="qcRules.ndcEnabled" label="NDC more than"/>
+                        <q-input dense type="number" step="0.5" style="width: 70px" v-model.number="qcRules.ndcMadLimit" :disable="!qcRules.ndcEnabled"/>
+                        <span>scaled MADs below the median of its shell</span>
+                      </div>
+                      <div class="row items-center q-gutter-sm">
+                        <q-checkbox dense v-model="qcRules.ndcMinEnabled" label="NDC <"/>
+                        <q-input dense type="number" step="0.05" style="width: 90px" v-model.number="qcRules.ndcMin" :disable="!qcRules.ndcMinEnabled"/>
+                      </div>
+                      <div class="row items-center q-gutter-sm">
+                        <q-checkbox dense v-model="qcRules.badSlicesEnabled" label="Bad slices ≥"/>
+                        <q-input dense type="number" style="width: 90px" v-model.number="qcRules.badSlicesMin" :disable="!qcRules.badSlicesEnabled"/>
+                      </div>
+                      <div class="text-subtitle2 q-mt-sm">Tensor fit (DTI_fit.tsv)</div>
+                      <div class="row items-center q-gutter-sm">
+                        <q-checkbox dense v-model="qcRules.fitEnabled" label="Fit R² more than"/>
+                        <q-input dense type="number" step="0.5" style="width: 70px" v-model.number="qcRules.fitMadLimit" :disable="!qcRules.fitEnabled"/>
+                        <span>scaled MADs below the median of its shell</span>
+                      </div>
+                      <div class="row items-center q-gutter-sm">
+                        <q-checkbox dense v-model="qcRules.poorFitSlicesEnabled" label="Poorly fitted slices ≥"/>
+                        <q-input dense type="number" style="width: 90px" v-model.number="qcRules.poorFitSlicesMin" :disable="!qcRules.poorFitSlicesEnabled"/>
+                      </div>
+                      <div class="text-subtitle2 q-mt-sm">Pipeline modules (result_history.yml)</div>
+                      <q-checkbox dense v-model="qcRules.moduleExclusionsEnabled" label="Volumes the run's modules excluded (SLICE_Check, INTERLACE_Check, ...; not BASELINE_Average)"/>
+                      <div class="q-mt-sm"><q-btn flat dense size="sm" color="primary" label="Reset to defaults" @click="resetQcRules"/></div>
+                    </div>
+                  </q-expansion-item>
+
+                  <div v-if="qcError" class="text-negative q-mt-sm">{{ qcError }}</div>
+                  <template v-if="qcRun && qcTarget">
+                    <q-banner dense rounded class="q-mt-sm" :class="qcTarget.usable ? (qcTarget.how === 'assumed' ? 'bg-orange-1' : 'bg-blue-1') : 'bg-red-1'">
+                      <template v-slot:avatar>
+                        <q-icon :name="qcTarget.usable ? (qcTarget.how === 'assumed' ? 'warning' : 'link') : 'link_off'" :color="qcTarget.usable ? (qcTarget.how === 'assumed' ? 'orange' : 'primary') : 'negative'"/>
+                      </template>
+                      <div>Volume indexes: {{ qcTarget.note }}</div>
+                      <div v-if="!qcTarget.usable">No volumes are suggested.</div>
+                    </q-banner>
+                    <div v-for="n in qcRun.notes" :key="n" class="text-caption text-orange-9">{{ n }}</div>
+                    <q-list dense class="q-mt-xs">
+                      <q-item v-for="s in qcResult?.sources || []" :key="s.id" dense>
+                        <q-item-section avatar>
+                          <q-icon :name="sourceIcon(s.state)" :color="sourceColor(s.state)" size="xs"/>
+                        </q-item-section>
+                        <q-item-section>
+                          <q-item-label>{{ s.label }}<span v-if="s.state === 'used'">: {{ s.flagged }} volume(s) flagged</span><span v-else>: {{ s.state }}</span></q-item-label>
+                          <q-item-label caption v-if="s.note">{{ s.note }}</q-item-label>
+                          <q-item-label caption v-if="s.path && s.state !== 'missing'">{{ s.path }}</q-item-label>
+                        </q-item-section>
+                      </q-item>
+                    </q-list>
+                    <div v-if="qcResult && qcResult.notInImage.length" class="text-caption text-grey-8">
+                      Flagged original volume(s) {{ qcResult.notInImage.join(', ') }} are not in the loaded image (already removed).
+                    </div>
+                    <template v-if="qcTarget.usable">
+                      <div class="row items-center q-gutter-sm q-mt-sm">
+                        <div class="text-bold">{{ qcRows.length }} suggested volume(s), {{ qcPendingRows.length }} to review</div>
+                        <q-btn dense size="sm" color="positive" label="Accept all" :disable="!qcPendingRows.length" @click="acceptQc(qcPendingRows.map((r) => r.index))"/>
+                        <q-btn dense size="sm" flat color="negative" label="Dismiss all" :disable="!qcPendingRows.length" @click="dismissQc(qcPendingRows.map((r) => r.index))"/>
+                        <q-btn dense size="sm" flat color="grey-8" :label="`Restore dismissed (${qcDismissed.length})`" v-if="qcDismissed.length" @click="qcDismissed = []"/>
+                      </div>
+                      <q-markup-table dense flat bordered class="q-mt-xs" v-if="qcRows.length">
+                        <thead>
+                          <tr>
+                            <th class="text-left">Volume</th>
+                            <th class="text-left">Original index</th>
+                            <th class="text-left">b-value</th>
+                            <th class="text-left">Reasons</th>
+                            <th class="text-left">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="r in qcRows" :key="r.index" :class="r.status === 'dismissed' ? 'text-grey-6' : ''">
+                            <td>DWI {{ r.index }}</td>
+                            <td>{{ r.original }}</td>
+                            <td>{{ r.bval === null ? '' : r.bval }}</td>
+                            <td>
+                              <q-chip v-for="(x, i) in r.reasons" :key="i" dense square size="sm" color="orange-2">{{ x.text }}</q-chip>
+                            </td>
+                            <td>
+                              <template v-if="r.status === 'selected'"><q-icon name="check" color="primary"/> selected</template>
+                              <template v-else-if="r.status === 'dismissed'">
+                                dismissed <q-btn flat dense size="sm" label="Restore" @click="restoreQc(r.index)"/>
+                              </template>
+                              <template v-else>
+                                <q-btn dense size="sm" color="positive" label="Accept" @click="acceptQc([r.index])"/>
+                                <q-btn dense flat size="sm" color="negative" label="Dismiss" @click="dismissQc([r.index])"/>
+                              </template>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </q-markup-table>
+                    </template>
+                  </template>
+                </div>
+              </q-expansion-item>
          
               <div class="row q-pa-none">
                 <div class="col-sm-10 col-xs-12 ">
                   <q-item v-if="sag_check">
-                    <DWIVolumeSelectorComponent title="Sagittal" @selected="updateSelected"  :selected_images="selected_images" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="0" :slice-index="slices.x" :num_col="columns"/>
+                    <DWIVolumeSelectorComponent title="Sagittal" @selected="updateSelected"  :selected_images="selected_images" :suggested="qcPendingMap" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="0" :slice-index="slices.x" :num_col="columns"/>
                   </q-item>
                   <q-item v-if="cor_check">
-                    <DWIVolumeSelectorComponent title="Coronal" @selected="updateSelected" :selected_images="selected_images" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="1" :slice-index="slices.y" :num_col="columns"/>
+                    <DWIVolumeSelectorComponent title="Coronal" @selected="updateSelected" :selected_images="selected_images" :suggested="qcPendingMap" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="1" :slice-index="slices.y" :num_col="columns"/>
                   </q-item>
                   <q-item v-if="axi_check">
-                    <DWIVolumeSelectorComponent title="Axial" @selected="updateSelected" :selected_images="selected_images" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="2" :slice-index="slices.z" :num_col="columns"/>
+                    <DWIVolumeSelectorComponent title="Axial" @selected="updateSelected" :selected_images="selected_images" :suggested="qcPendingMap" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="2" :slice-index="slices.z" :num_col="columns"/>
                   </q-item>
                 </div>
                 <div class="col-sm-2 col-xs-12 ">
@@ -207,6 +345,7 @@ import { useDMRIVolumeSelector_DWIVolumeSelector } from 'src/stores/dmrivolumese
 import RemoteFileInput from 'src/components/RemoteFileInput.vue';
 import DWIVolumeSelectorComponent from 'src/components/DWIVolumeSelectorComponent.vue';
 import { useDMRIPrep } from 'src/stores/dmriprep';
+import { DEFAULT_RULES, suggestVolumes, normalizePath, SourceStatus, Suggestion } from 'src/qc/exclusion';
 
 
 export default defineComponent({
@@ -232,7 +371,15 @@ export default defineComponent({
             imageMeta,
             pagination,      
             inProgress,  
-            selectedFile } = storeToRefs($r);
+            selectedFile,
+            qcRoot,
+            qcDerivedRoot,
+            qcRules,
+            qcRun,
+            qcTarget,
+            qcLoading,
+            qcError,
+            qcDismissed } = storeToRefs($r);
 
     const { inProgress : prepProgress, 
             isSuccessful : prepSuccessful,
@@ -284,6 +431,61 @@ export default defineComponent({
     function onChangedDir(ev) {
       root.value = ev;
     }
+
+    // ---- Suggest from QC
+    const qcOpen = ref<boolean>(false);
+    const qcRootDerived = computed(() => !!qcRoot.value && qcRoot.value === qcDerivedRoot.value);
+    const qcResult = computed(() => (qcRun.value && qcTarget.value ? suggestVolumes(qcRun.value, qcTarget.value, qcRules.value) : null));
+    type QcRow = Suggestion & { status: 'pending' | 'selected' | 'dismissed' };
+    const qcRows = computed<QcRow[]>(() => (qcResult.value?.suggestions || []).map((s) => ({
+      ...s,
+      status: selected_images.value.includes(s.index) ? 'selected' : (qcDismissed.value.includes(s.index) ? 'dismissed' : 'pending'),
+    })));
+    const qcPendingRows = computed(() => qcRows.value.filter((r) => r.status === 'pending'));
+    // pending suggestions for the thumbnails: index -> reasons
+    const qcPendingMap = computed(() => Object.fromEntries(qcPendingRows.value.map((r) => [r.index, r.reasons.map((x) => x.text).join('; ')])));
+    const qcCaption = computed(() => {
+      if (qcLoading.value) return 'Reading the QC files ...';
+      if (!qcResult.value) return qcRoot.value ? `Run folder: ${qcRoot.value}` : 'Choose a dmriprep run output folder';
+      if (!qcTarget.value?.usable) return 'The volumes of the run can\'t be matched to this image';
+      return `${qcRows.value.length} suggested, ${qcPendingRows.value.length} to review`;
+    });
+    async function runQcAnalysis() {
+      const file = selectedFile.value;
+      const n = imageMeta.value?.meta?.gradients?.length;
+      if (!file || !n || !qcRoot.value) return;
+      await $r.analyzeQc(file, n);
+    }
+    function setSelected(list: number[]) {
+      selected_images.value = Array.from(new Set(list)).sort((a, b) => a - b);
+      selected_str.value = selected_images.value.toString();
+    }
+    function acceptQc(indexes: number[]) {
+      setSelected([...selected_images.value, ...indexes]);
+      qcDismissed.value = qcDismissed.value.filter((i) => !indexes.includes(i));
+    }
+    function dismissQc(indexes: number[]) {
+      qcDismissed.value = Array.from(new Set([...qcDismissed.value, ...indexes]));
+    }
+    function restoreQc(index: number) {
+      qcDismissed.value = qcDismissed.value.filter((i) => i !== index);
+    }
+    function resetQcRules() {
+      qcRules.value = { ...DEFAULT_RULES };
+    }
+    function sourceIcon(state: SourceStatus['state']) {
+      return { used: 'check_circle', missing: 'remove_circle_outline', unusable: 'error', disabled: 'block' }[state];
+    }
+    function sourceColor(state: SourceStatus['state']) {
+      return { used: 'positive', missing: 'grey', unusable: 'negative', disabled: 'grey' }[state];
+    }
+    // the user picked another folder: the previous result belongs to the old one
+    watch(qcRoot, (nv) => {
+      if (qcRun.value && normalizePath(nv || '') !== qcRun.value.root) {
+        qcRun.value = null;
+        qcTarget.value = null;
+      }
+    });
     function updateSelected(ev) {
       const copy_selected = selected_images.value;
       if (selected_images.value.includes(ev)) {
@@ -370,6 +572,8 @@ export default defineComponent({
         slice_index.value = [slices.value.x, slices.value.y, slices.value.z][current_slice.value] ?? slices.value.x;
         selected_images.value = []
         selected_str.value = '';
+        $r.resetQc();
+        $r.deriveQcRoot(nv);
       }
     });
     watch(output_path, async (nv, ov) => {
@@ -464,6 +668,29 @@ export default defineComponent({
       onChangedDir,
       updateSelected,
       copyToClipBoard,
+
+      // suggest from QC
+      qcOpen,
+      qcRoot,
+      qcRootDerived,
+      qcRules,
+      qcRun,
+      qcTarget,
+      qcLoading,
+      qcError,
+      qcDismissed,
+      qcResult,
+      qcRows,
+      qcPendingRows,
+      qcPendingMap,
+      qcCaption,
+      runQcAnalysis,
+      acceptQc,
+      dismissQc,
+      restoreQc,
+      resetQcRules,
+      sourceIcon,
+      sourceColor,
       
 
       //dmriprep

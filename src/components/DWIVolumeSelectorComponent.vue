@@ -8,7 +8,10 @@
         <tr>
           <td v-for="index in row" :key="index">
             <img class="image-ar" :src="imageUrl(index)" @click="imageSelect($event, index)"/>
-            <div :style="{'text-align':'center', 'font-weight':'bold', 'background-color': (selected_images?.includes(Number(index))) ? '#1976D2' : 'white'}">DWI {{ index }}</div>
+            <div :style="{'text-align':'center', 'font-weight':'bold', 'background-color': labelColor(index)}">
+              DWI {{ index }}<span v-if="suggestedFor(index)"> (QC)</span>
+              <q-tooltip v-if="suggestedFor(index)">Suggested from QC: {{ suggestedFor(index) }}</q-tooltip>
+            </div>
             <q-item-section>
               <q-range thumb-size="13px" :model-value="thresholdFor(index)" @update:model-value="singleImageThresh($event, index)" :min="displayRange(index)[0]" :max="displayRange(index)[1]" />
             </q-item-section>
@@ -65,6 +68,11 @@ num_col: {
 selected_images: {
   type: Array,
   default: () => [],
+},
+// QC suggestions awaiting review: volume index -> reasons
+suggested: {
+  type: Object,
+  default: () => ({}),
 },
 },
 components: { 
@@ -127,6 +135,15 @@ function imageSelect(event: MouseEvent, index: number) {
   ctx.emit('selected', Number(index));
 }
 
+function suggestedFor(index: number): string {
+  return (props.suggested as Record<number, string>)[Number(index)] || '';
+}
+
+function labelColor(index: number): string {
+  if (selected_images.value?.includes(Number(index))) return '#1976D2';
+  return suggestedFor(index) ? '#F2C037' : 'white';
+}
+
 function singleImageThresh(event: any, index: number) {
   thresholds.value = { ...thresholds.value, [index]: { min: event.min, max: event.max } };
 }
@@ -145,13 +162,14 @@ onUnmounted(() => {
 });
 return {
   image_rows,
-  selected_images,
   image_computed,
   imageUrl,
   displayRange,
   thresholdFor,
   imageSelect,
   singleImageThresh,
+  suggestedFor,
+  labelColor,
 };
 }
 });

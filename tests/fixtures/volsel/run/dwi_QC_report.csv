@@ -1,0 +1,2 @@
+image_name,original_number_of_gradients,remaining_number_of_gradients,number_of_excluded_gradients,number_of_stripped_gradients
+/data/input/dwi.nrrd,14,13,1,0
