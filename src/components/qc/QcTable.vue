@@ -27,13 +27,13 @@
       <template v-slot:body="props">
         <q-tr :props="props" :class="flagged.has(props.row.__i) ? 'qc-flagged' : ''">
           <template v-for="col in props.cols" :key="col.name">
-            <q-td v-if="col.name === ACTION" :props="props" auto-width>
+            <q-td v-if="col.name === ACTION" :props="props" :col-name="col.name" auto-width>
               <q-btn flat dense round size="sm" color="primary" :icon="rowAction?.icon || 'open_in_new'"
                      @click.stop="$emit('row-action', table.rows[props.row.__i])">
                 <q-tooltip>{{ rowAction?.label }}</q-tooltip>
               </q-btn>
             </q-td>
-            <q-td v-else :props="props" :title="String(props.row[col.name] ?? '')" :class="cellClass(col.name, props.row[col.name])">
+            <q-td v-else :props="props" :col-name="col.name" :title="String(props.row[col.name] ?? '')" :class="cellClass(col.name, props.row[col.name])">
               {{ col.value }}
             </q-td>
           </template>
