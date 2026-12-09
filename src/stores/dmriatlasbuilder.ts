@@ -1,5 +1,6 @@
 import { defineStore, storeToRefs } from 'pinia';
-import { useInterval, useClientStore, useGlobalNotification } from './dtiplayground';
+import { useClientStore, useGlobalNotification } from './dtiplayground';
+import { attachRunMonitor, detachRunMonitor, detachRunMonitorLater, cancelRun } from 'src/pipeline/runMonitor';
 import { getUUID } from 'src/utils';
 
 export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
@@ -64,42 +65,14 @@ export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
         else this.progressMessage = {message: 'Connection Error', timeout: 1000, color : 'red', actions: [{icon: 'close'}]};
       }       
     },
+    // Poll log.txt / status.json of the current run (see src/pipeline/runMonitor).
     async  attachLogfile(outputDir: string) {
-      const $i = useInterval();
       const $c = useClientStore();
       const client = await $c.client;
-      // Capture the run's identity so a late tick can't write into (or be removed by) a later run.
-      const executionId = this.executionId;
-      const logFilePath = this.logFilePath;
-      let busy = false;
-      $i.addInterval(executionId, async () => {
-        if (busy) return; // previous tick still running: skip, otherwise log lines get duplicated
-        busy = true;
-        try {
-          try {
-            const { data } = await client.getTextFileContent(logFilePath, this.lastLogLine);
-            if (this.executionId !== executionId) return;
-            this.logText = this.logText + data.join('');
-            this.lastLogLine = this.lastLogLine + data.length;
-          } catch (e) {
-            // log file may not exist yet
-          }
-          try {
-            const { data } = await client.getTextWholeFile(`${outputDir}/status.json`);
-            if (this.executionId !== executionId) return;
-            this.status = JSON.parse(data);
-          } catch (e) {
-            // status file may not exist yet
-          }
-        } finally {
-          busy = false;
-        }
-      }, 5000);
-      return executionId;
+      return attachRunMonitor(this, { client, logFilePath: this.logFilePath, outputDir });
     },
-    async  detachLogfile(executionId: string = this.executionId) {
-      const $i = useInterval();
-      $i.removeInterval(executionId);
+    async  detachLogfile(executionId?: string) {
+      detachRunMonitor(executionId ?? this.executionId);
     },
     // Returns true on success; on failure sets progressMessage and returns false.
     async generateProjectDirectory(payload): Promise<boolean> {
@@ -149,30 +122,11 @@ export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
         return false;
       } finally {
         this.inProgress = false
-        setTimeout(() => {
-          this.detachLogfile(executionId);
-        },10000);
-      }      
+        detachRunMonitorLater(executionId, (id) => this.detachLogfile(id));
+      }
     },
     async cancel() {
-      // status comes from the 5s status.json poll; only trust a pid reported as running for this run.
-      const st: any = this.status || {};
-      const pid = st.status === 'running' ? st.pid : undefined;
-      if (pid === undefined || pid === null) {
-        this.progressMessage = {message: 'Process ID not known yet, please try again in a few seconds', timeout: 5000, color : 'orange', actions: [{icon: 'close'}]};
-        return false;
-      }
-      try {
-        const $c = useClientStore();
-        const client = await $c.client;
-        await client.KillByPID(pid);
-        return true;
-      } catch (e) {
-        console.log(e);
-        if (e.response !== undefined ) this.progressMessage = {message: e.response.data.msg, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};
-        else this.progressMessage = {message: 'Connection Error', timeout: 1000, color : 'red', actions: [{icon: 'close'}]};
-        return false;
-      }
+      return cancelRun(this);
     }
   }
 });

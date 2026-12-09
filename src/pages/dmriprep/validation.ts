@@ -1,5 +1,5 @@
 
-export function validateParameters(params) {
+export function validateParameters(params: any) {
   if (!params) return false;
   // if (!(params.affine_atlas && params.diffeomorphic_atlas && params.final_resample && params.execution)) return false;  
   if (!params.output_directory) return false;
