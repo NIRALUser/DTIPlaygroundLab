@@ -18,7 +18,7 @@
     "postinstall": "quasar prepare"
   },
   "dependencies": {
-    "@kitware/vtk.js": "^25.9.1",
+    "@kitware/vtk.js": "^38.2.16",
     "@quasar/extras": "^1.18.0",
     "axios": "^1.22.0",
     "github-markdown-css": "^5.1.0",

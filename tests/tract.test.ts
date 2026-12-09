@@ -6,7 +6,8 @@ vi.mock('@kitware/vtk.js/Rendering/Misc/FullScreenRenderWindow', () => ({ defaul
 vi.mock('@kitware/vtk.js/Interaction/UI/FPSMonitor', () => ({ default: {} }));
 
 import { parseLegacyVtk, isLegacyVtk, baseName, GEOMETRY_EXTENSIONS } from 'src/components/legacyVtk';
-import { legacyToPolyData, parseLegacyVtk as reexported } from 'src/components/geometry';
+import { Geometry, legacyToPolyData, parseLegacyVtk as reexported } from 'src/components/geometry';
+import vtkXMLPolyDataWriter from '@kitware/vtk.js/IO/XML/XMLPolyDataWriter';
 
 // Files written by dtiplayground.dmri.common.fibers.write_fibers (as EXTRACT_Profile writeFiberFiles does):
 // two fibers (3 and 2 points) with point data FA (last value NaN) and ArcLength.
@@ -79,6 +80,70 @@ describe('legacyToPolyData', () => {
     expect(pd.getLines().getNumberOfCells()).toBe(2);
     expect(pd.getPointData().getArrays().map((a: any) => a.getName())).toEqual(['FA', 'ArcLength']);
     expect(pd.getPointData().getArrayByName('ArcLength').getRange()).toEqual([-1, 1]);
+  });
+});
+
+// Geometry.parseGeometry without the render window (it only uses vtk.js readers).
+function parseGeometry(contents: ArrayBuffer): any {
+  return Geometry.prototype.parseGeometry.call({}, contents);
+}
+const encode = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
+
+// Hand-written ASCII .vtp: one polyline of 3 points with point data FA and cell data id.
+const ASCII_VTP = `<?xml version="1.0"?>
+<VTKFile type="PolyData" version="0.1" byte_order="LittleEndian">
+  <PolyData>
+    <Piece NumberOfPoints="3" NumberOfVerts="0" NumberOfLines="1" NumberOfStrips="0" NumberOfPolys="0">
+      <PointData Scalars="FA">
+        <DataArray type="Float32" Name="FA" format="ascii">0.25 0.5 0.75</DataArray>
+      </PointData>
+      <CellData>
+        <DataArray type="Int32" Name="id" format="ascii">7</DataArray>
+      </CellData>
+      <Points>
+        <DataArray type="Float32" NumberOfComponents="3" format="ascii">0 0 0 1 0 0 2 1 0</DataArray>
+      </Points>
+      <Lines>
+        <DataArray type="Int32" Name="connectivity" format="ascii">0 1 2</DataArray>
+        <DataArray type="Int32" Name="offsets" format="ascii">3</DataArray>
+      </Lines>
+    </Piece>
+  </PolyData>
+</VTKFile>
+`;
+
+describe('Geometry.parseGeometry (vtk.js readers)', () => {
+  it('reads an ASCII .vtp file', () => {
+    const pd = parseGeometry(encode(ASCII_VTP));
+    expect(pd.isA('vtkPolyData')).toBe(true);
+    expect(Array.from(pd.getPoints().getData())).toEqual([0, 0, 0, 1, 0, 0, 2, 1, 0]);
+    expect(Array.from(pd.getLines().getData())).toEqual([3, 0, 1, 2]);
+    expect(pd.getPointData().getArrayByName('FA').getRange()).toEqual([0.25, 0.75]);
+    expect(pd.getPointData().getScalars().getName()).toBe('FA');
+    expect(Array.from(pd.getCellData().getArrayByName('id').getData())).toEqual([7]);
+  });
+  it('reads a binary (zlib) .vtp written by vtk.js from a legacy fiber file', () => {
+    const legacy = legacyToPolyData(parseLegacyVtk(buffer(BINARY_42)));
+    const writer = vtkXMLPolyDataWriter.newInstance();
+    const xml = writer.write(legacy) as string;
+    expect(xml).toContain('vtkZLibDataCompressor');
+    const pd = parseGeometry(encode(xml));
+    expect(Array.from(pd.getPoints().getData())).toEqual([0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 1, 1, 0]);
+    expect(Array.from(pd.getLines().getData())).toEqual([3, 0, 1, 2, 2, 3, 4]);
+    expect(pd.getPointData().getArrays().map((a: any) => a.getName())).toEqual(['FA', 'ArcLength']);
+    expect(Array.from(pd.getPointData().getArrayByName('ArcLength').getData())).toEqual([-1, 0, 1, -0.5, 0.5]);
+  });
+  it('reads legacy .vtk files through legacyToPolyData', () => {
+    const pd = parseGeometry(buffer(BINARY_51));
+    expect(pd.isA('vtkPolyData')).toBe(true);
+    expect(pd.getLines().getNumberOfCells()).toBe(2);
+    expect(pd.getBounds()).toEqual([0, 2, 0, 1, 0, 0]);
+  });
+  it('rejects XML that is not polydata', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const image = '<?xml version="1.0"?><VTKFile type="ImageData" version="0.1" byte_order="LittleEndian"><ImageData/></VTKFile>';
+    expect(() => parseGeometry(encode(image))).toThrow(/Not a readable VTK polydata/);
+    spy.mockRestore();
   });
 });
 

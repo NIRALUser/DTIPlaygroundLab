@@ -433,7 +433,6 @@ export class Geometry {
   // fetchBinary (XHR, arraybuffer; Content-Disposition is ignored) with a readable error.
   async fetchUrl(url: string, name: string, progressCallback: any): Promise<ArrayBuffer> {
     try {
-      // @ts-expect-error vtk.js typings declare HttpDataAccessHelper as an interface only; at runtime it is the helper object
       return await HttpDataAccessHelper.fetchBinary(url, { progressCallback });
     } catch (e: any) {
       const status = e?.xhr?.status;
