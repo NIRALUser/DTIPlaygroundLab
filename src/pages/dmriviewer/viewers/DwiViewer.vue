@@ -215,9 +215,9 @@ export default defineComponent({
         
         inProgress.value = false;
         slices.value = {
-          x:imageMeta.value.meta.info.image_size[0]/2,
-          y:imageMeta.value.meta.info.image_size[1]/2,
-          z:imageMeta.value.meta.info.image_size[2]/2,
+          x:Math.floor(imageMeta.value.meta.info.image_size[0]/2),
+          y:Math.floor(imageMeta.value.meta.info.image_size[1]/2),
+          z:Math.floor(imageMeta.value.meta.info.image_size[2]/2),
           g:0,
         }
         threshold.value = {

@@ -153,22 +153,21 @@ export function download(filename: string, text: string) {
   document.body.removeChild(element);
 }
 
+// Does a parameter value satisfy one condition from a module yml `if:` / `disable_if:` entry?
+// The expected value may be a boolean or number (e.g. `n4BiasCorrection: true`), a single string,
+// a comma-separated string of alternatives ("a, b"), or a YAML list of alternatives.
+// Comparison is on string form so that 1 matches "1" (number inputs and yml strings mix freely).
+export function conditionMatches(expected: any, actual: any): boolean {
+  let alternatives: any[];
+  if (Array.isArray(expected)) alternatives = expected;
+  else if (typeof expected === 'string' && expected.includes(',')) alternatives = expected.split(',').map((v) => v.trim());
+  else alternatives = [expected];
+  return alternatives.some((v) => v === actual || (v != null && actual != null && String(v) === String(actual)));
+}
+
+// True when every condition in conditionDict is satisfied (an empty/absent dict always passes).
 export function conditionCheck(parameters: any, conditionDict: any) {
   if (!conditionDict) return true;
-  let res = true;
-  const condition_keys = lodash.keys(conditionDict);
-  lodash.forEach(condition_keys, (k: any) => {
-    if (!conditionDict[k].includes(",")) {
-      if (conditionDict[k] !== parameters[k]) {
-        res=false;
-      }
-    } else {
-      let mult_values = conditionDict[k].split(",");
-      if (!mult_values.includes(parameters[k])) {
-        res=false;
-      }
-    }
-       
-  }); 
-  return res;
+  const params = parameters || {};
+  return lodash.every(lodash.keys(conditionDict), (k: string) => conditionMatches(conditionDict[k], params[k]));
 }

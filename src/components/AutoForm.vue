@@ -190,29 +190,9 @@ export default defineComponent({
     function onChangedDir(ev) {
       ctx.emit('changed-dir', ev);
     }
+    // Keep a select option only if all of its `if:` conditions hold (same rules as field-level `if:`).
     function filterCanidates(all_params, options) {
-      const pre_filtered: String[] = [];
-      lodash.forEach(options, (arr: any) => {
-        if ("if" in arr) {
-          lodash.forEach(arr.if, (val: string, k: string) => {
-            if (!val.includes(",")) {
-              if (val === all_params[k]) {
-                pre_filtered.push(arr);
-              }
-            } else {
-              let mult_values = val.split(",");
-              if (mult_values.includes(all_params[k])) {
-                pre_filtered.push(arr);
-              }
-            }
-            
-          });
-        } else {
-          pre_filtered.push(arr);
-        }
-      })
-      console.log(pre_filtered);
-      return pre_filtered
+      return lodash.filter(options, (opt: any) => !(opt && typeof opt === 'object' && 'if' in opt) || conditionCheck(all_params, opt.if));
     }
 
     watch(currentTemplate, (nv, ov) => {

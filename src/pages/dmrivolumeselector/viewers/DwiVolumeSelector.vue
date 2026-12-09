@@ -355,12 +355,13 @@ export default defineComponent({
         
         inProgress.value = false;
         slices.value = {
-          x:imageMeta.value.meta.info.image_size[0]/2,
-          y:imageMeta.value.meta.info.image_size[1]/2,
-          z:imageMeta.value.meta.info.image_size[2]/2,
+          x:Math.floor(imageMeta.value.meta.info.image_size[0]/2),
+          y:Math.floor(imageMeta.value.meta.info.image_size[1]/2),
+          z:Math.floor(imageMeta.value.meta.info.image_size[2]/2),
           g:0,
         }
-        slice_index.value = imageMeta.value.meta.info.image_size[0]/2;
+        // Seed the slice box from the axis that is currently selected, not always sagittal.
+        slice_index.value = [slices.value.x, slices.value.y, slices.value.z][current_slice.value] ?? slices.value.x;
         selected_images.value = []
         selected_str.value = '';
       }

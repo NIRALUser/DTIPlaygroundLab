@@ -124,13 +124,13 @@
                                               <q-item-label>{{ m.name }}</q-item-label>
                                           </q-item-section>
                                           <template v-if="currentIndex === i && !disable">
-                                               <q-item-section @click="moveUp(i)" side>
+                                               <q-item-section @click.stop="moveUp(i)" side>
                                                 <q-icon color="white" name="keyboard_arrow_up" />
                                                </q-item-section>
-                                               <q-item-section @click="moveDown(i)" side >
+                                               <q-item-section @click.stop="moveDown(i)" side >
                                                 <q-icon clickable color="white" name="keyboard_arrow_down" />
                                                </q-item-section>
-                                               <q-item-section @click="onDeleteModule(i)" side>
+                                               <q-item-section @click.stop="onDeleteModule(i)" side>
                                                 <q-icon color="red" name="delete_outline" />
                                                </q-item-section>
                                            </template>
@@ -144,7 +144,7 @@
                 </template>
                 <template v-slot:after>
                   <div v-if="pipeline.length > 0">
-                      <q-list padding v-if="pipeline[currentIndex].id">
+                      <q-list padding v-if="pipeline[currentIndex] && pipeline[currentIndex].id">
                           <q-item class="q-pa-auto col-12">
                             <q-item-section>
                                 <q-item-label overline>{{ pipeline[currentIndex].name }}</q-item-label>
@@ -328,6 +328,13 @@ export default defineComponent({
     }
     watch(currentIndex, (nv, ov) => {
         sessionStorage.setItem('dmrifiberprofile-currentIndex',currentIndex.value);
+    });
+    // Keep the selection inside the list when it shrinks (Clear, Open, delete), otherwise
+    // the details panel would index past the end.
+    watch(() => pipeline.value.length, (len) => {
+        if (currentIndex.value === null || currentIndex.value >= len) {
+            currentIndex.value = Math.max(0, len - 1);
+        }
     });
     async function showProtocol(idx) {
         currentIndex.value = idx;
