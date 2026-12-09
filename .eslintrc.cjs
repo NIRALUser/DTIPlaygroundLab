@@ -1,0 +1,28 @@
+// Errors are real defects (they fail CI); style and typing looseness are warnings.
+module.exports = {
+  root: true,
+  env: { browser: true, es2021: true, node: true },
+  parser: 'vue-eslint-parser',
+  parserOptions: { parser: '@typescript-eslint/parser', ecmaVersion: 2021, sourceType: 'module', extraFileExtensions: ['.vue'] },
+  plugins: ['@typescript-eslint'],
+  extends: ['eslint:recommended', 'plugin:@typescript-eslint/recommended', 'plugin:vue/vue3-essential'],
+  rules: {
+    '@typescript-eslint/no-explicit-any': 'off',
+    '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+    '@typescript-eslint/no-empty-function': 'off',
+    '@typescript-eslint/ban-ts-comment': 'warn',
+    '@typescript-eslint/no-this-alias': 'warn',
+    '@typescript-eslint/no-var-requires': 'off',
+    '@typescript-eslint/no-non-null-assertion': 'off',
+    '@typescript-eslint/ban-types': 'warn',
+    'no-empty': 'warn',
+    'prefer-const': 'warn',
+    'no-useless-escape': 'warn',
+    'no-prototype-builtins': 'warn',
+    'no-case-declarations': 'warn',
+    'vue/multi-word-component-names': 'off',
+    'vue/no-mutating-props': 'warn',
+    'vue/no-v-text-v-html-on-component': 'warn',
+  },
+  ignorePatterns: ['dist/', 'node_modules/', '.quasar/', 'src-*/', '*.d.ts', 'public/'],
+};
