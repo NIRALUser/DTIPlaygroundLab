@@ -1,0 +1,2 @@
+raw_volumes	raw_ndc	raw_ndc_b1000	raw_bad_slices	raw_bad_slices_percent	raw_bad_slice_volumes	raw_coherence	raw_coherence_best	raw_coherence_best_flip	qced_volumes	qced_ndc	qced_ndc_b1000	qced_bad_slices	qced_bad_slices_percent	qced_bad_slice_volumes	qced_coherence	qced_coherence_best	qced_coherence_best_flip
+8	0.8123	0.8123	3	0.521	2	0.4211	0.4211	none	7	0.8541	0.8541	0	0.0	0	0.4402	0.4402	none

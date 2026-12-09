@@ -1,0 +1,2 @@
+mean_fd	max_fd	max_translation	max_rotation	max_rel_translation	max_rel_rotation	outlier_slices	outlier_slices_percent	snr_b0	cnr_b1000	cnr_b2000
+1.459	4.6183	2.6528	0.3445	2.628	0.1388	3	9.375	21.532	1.873	1.201
