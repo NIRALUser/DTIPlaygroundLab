@@ -1,14 +1,47 @@
 /data/input/dwi.nrrd:
-- output:
+- output: &id001
+    image_information: &id002
+      b_value: 1000.0
+      dimension: 4
+      sizes:
+      - 4
+      - 4
+      - 3
+      - 14
     image_path: /data/input/dwi.nrrd
-- module_name: SLICE_Check
-  output:
-    excluded_gradients_original_indexes:
+- input: *id001
+  module_name: SLICE_Check
+  output: &id004
+    excluded_gradients_original_indexes: &id003
     - 9
+    first_volume_original_index: 0
+    global_variables: {}
+    image_information: *id002
+    image_path: null
     output_directory: dwi/02_SLICE_Check
     success: true
-- module_name: EDDYMOTION_Correct
+  processing_time: 0.07
+  report:
+    csv_data:
+      excluded_gradients: *id003
+      original_number_of_gradients: 14
+- input: *id004
+  module_name: EDDYMOTION_Correct
+  output: &id006
+    excluded_gradients_original_indexes: &id005 []
+    global_variables: {}
+    image_information: *id002
+    image_path: /srv/out/run/dwi/03_EDDYMOTION_Correct/output.nrrd
+    output_directory: dwi/03_EDDYMOTION_Correct
+    success: true
+  processing_time: 94.6
+  report:
+    csv_data:
+      excluded_gradients: *id005
+- input: *id006
+  module_name: QC_Report
   output:
     excluded_gradients_original_indexes: []
-    output_directory: dwi/03_EDDYMOTION_Correct
+    image_path: null
+    output_directory: dwi/04_QC_Report
     success: true

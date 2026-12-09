@@ -445,16 +445,26 @@ export function ndcFlags(run: RunQc, rules: ExclusionRules) {
   const stage = rules.ndcStage;
   const res = tableFlags('image_ndc', run.ndc, run, rules.ndcEnabled || rules.ndcMinEnabled || rules.badSlicesEnabled, (ix) => {
     const out: { rowIndex: number; reason: Reason }[] = [];
+    // a volume alone in its shell (e.g. a single b=0) has no neighbor and an empty ndc
     const ndc = ix.rows.map((row) => toNumber(row.ndc));
     const bvals = ix.rows.map((row) => toNumber(row.bval));
+    // NDC is the correlation with one neighbor (its 'neighbor' column: a volume of the same stage), so a bad volume
+    // also lowers the NDC of its neighbor: name the neighbor by its original index to tell the two apart
+    const originalOfVolume = new Map<number, number | null>();
+    ix.rows.forEach((row, i) => { const v = toNumber(row.volume); if (v !== null) originalOfVolume.set(v, ix.originals[i]); });
+    const stageOf = (i: number) => {
+      const nb = toNumber(ix.rows[i].neighbor);
+      const o = nb === null ? undefined : originalOfVolume.get(nb);
+      return o === undefined || o === null ? stage : `${stage}, neighbor: original volume ${o}`;
+    };
     if (rules.ndcEnabled) {
       lowOutliersByShell(ndc, bvals, rules.ndcMadLimit).forEach((i) => out.push({ rowIndex: i,
-        reason: { source: 'image_ndc', rule: 'ndc_mad', text: `NDC ${fmt(ndc[i] as number)} (${stage}): > ${rules.ndcMadLimit} MADs below the shell median` } }));
+        reason: { source: 'image_ndc', rule: 'ndc_mad', text: `NDC ${fmt(ndc[i] as number)} (${stageOf(i)}): > ${rules.ndcMadLimit} MADs below the shell median` } }));
     }
     ix.rows.forEach((row, i) => {
       const v = ndc[i];
       if (rules.ndcMinEnabled && v !== null && v < rules.ndcMin) {
-        out.push({ rowIndex: i, reason: { source: 'image_ndc', rule: 'ndc_min', text: `NDC ${fmt(v)} (${stage}) < ${rules.ndcMin}` } });
+        out.push({ rowIndex: i, reason: { source: 'image_ndc', rule: 'ndc_min', text: `NDC ${fmt(v)} (${stageOf(i)}) < ${rules.ndcMin}` } });
       }
       const bad = toNumber(row.bad_slices);
       if (rules.badSlicesEnabled && bad !== null && bad >= rules.badSlicesMin) {
@@ -512,6 +522,20 @@ export function moduleFlags(run: RunQc, rules: ExclusionRules): { status: Source
   return { status: { ...status, flagged: new Set(flags.map((f) => f.original)).size }, flags };
 }
 
+// b-value of each original index, from the QC tables that record original_index
+export function bvalsByOriginal(run: RunQc): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const qt of [run.motion, run.fit, run.ndc]) {
+    if (!qt || qt.preview || !qt.table.columns.includes('original_index')) continue;
+    for (const row of qt.table.rows) {
+      const o = toNumber(row.original_index);
+      const b = toNumber(row.bval);
+      if (o !== null && o >= 0 && b !== null && !out.has(o)) out.set(o, b);
+    }
+  }
+  return out;
+}
+
 export interface SuggestionResult {
   suggestions: Suggestion[];
   sources: SourceStatus[];
@@ -537,6 +561,12 @@ export function suggestVolumes(qc: RunQc, target: VolumeTarget, givenRules: Excl
     if (!s) { s = { index, original: f.original, bval: f.bval, reasons: [] }; byOriginal.set(f.original, s); }
     if (s.bval === null) s.bval = f.bval;
     if (!s.reasons.some((x) => x.source === f.reason.source && x.rule === f.reason.rule)) s.reasons.push(f.reason);
+  }
+  // volumes flagged only by a module of the run: their b-value from a QC table (the raw NDC stage has every input volume)
+  const missing = Array.from(byOriginal.values()).filter((s) => s.bval === null);
+  if (missing.length) {
+    const bvals = bvalsByOriginal(qc);
+    missing.forEach((s) => { s.bval = bvals.get(s.original) ?? null; });
   }
   return {
     suggestions: Array.from(byOriginal.values()).sort((a, b) => a.index - b.index),

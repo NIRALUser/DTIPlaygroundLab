@@ -1,2 +1,2 @@
-image_name,original_number_of_gradients,remaining_number_of_gradients,number_of_excluded_gradients,number_of_stripped_gradients
-/data/input/dwi.nrrd,14,13,1,0
+image_name,original_number_of_gradients,remaining_number_of_gradients,number_of_excluded_gradients,number_of_stripped_gradients,rms_larger_than_1,rms_larger_than_2,rms_larger_than_3,mean_fd,max_fd,outlier_slices,fit_r2_mean,fit_r2_min,raw_volumes,raw_ndc,qced_volumes,qced_ndc
+/data/input/dwi.nrrd,14,13,1,0,2,0,0,0.42,1.8423,5,0.96,0.8,14,0.8,13,0.86

@@ -190,7 +190,9 @@ describe('fixture run (SLICE_Check removed original volume 9 before eddy)', () =
     expect(r.suggestions.map((s) => s.index)).toEqual([2, 4, 5, 6, 9, 11]);
     const nine = r.suggestions.find((s) => s.index === 9)!;
     expect(nine.reasons.map((x) => x.rule).sort()).toEqual(['SLICE_Check', 'bad_slices', 'ndc_mad']);
-    expect(nine.reasons.find((x) => x.rule === 'ndc_mad')?.text).toMatch(/^NDC 0\.42 \(raw\)/);
+    expect(nine.reasons.find((x) => x.rule === 'ndc_mad')?.text).toBe('NDC 0.42 (raw, neighbor: original volume 2): > 3 MADs below the shell median');
+    // 2 is flagged only because its neighbor is the bad volume 9: the reason names it
+    expect(r.suggestions.find((s) => s.index === 2)?.reasons.map((x) => x.text)).toEqual(['NDC 0.7 (raw, neighbor: original volume 9): > 3 MADs below the shell median']);
     expect(r.suggestions.find((s) => s.index === 6)?.reasons.map((x) => x.rule)).toEqual(['fit_r2_mad']);
     expect(r.sources.every((s) => s.state === 'used')).toBe(true);
   });
@@ -213,11 +215,61 @@ describe('fixture run (SLICE_Check removed original volume 9 before eddy)', () =
     expect(r.suggestions).toEqual([]);
   });
 
+  it('names the NDC neighbor by its original index in the preprocessed stage (volumes renumbered after the removal)', async () => {
+    const run = await loadRunQc(ROOT, io);
+    const target = await resolveTarget('/data/input/dwi.nrrd', 14, run, io);
+    const r = suggestVolumes(run, target, { ...DEFAULT_RULES, ndcStage: 'preprocessed', ndcEnabled: false, ndcMinEnabled: true,
+      ndcMin: 0.845, badSlicesEnabled: false, fdEnabled: false, outlierSlicesEnabled: false, fitEnabled: false, moduleExclusionsEnabled: false });
+    // preprocessed volume 10 is original 11, its neighbor (volume 9) original 10
+    expect(r.suggestions.find((s) => s.original === 11)?.reasons[0].text).toBe('NDC 0.84 (preprocessed, neighbor: original volume 10) < 0.845');
+  });
+
   it('assumes an image of another path with the input\'s volume count, and refuses other counts', async () => {
     const run = await loadRunQc(ROOT, io);
     expect((await resolveTarget('/elsewhere/copy.nrrd', 14, run, io)).how).toBe('assumed');
     const t = await resolveTarget('/elsewhere/other.nrrd', 20, run, io);
     expect(t.usable).toBe(false);
     expect(suggestVolumes(run, t, DEFAULT_RULES).suggestions).toEqual([]);
+  });
+});
+
+// Format of a real dmriprep 0.9.19 run (eddy --repol, INTERLACE_Check, MANUAL_Exclude, DTI_Estimate, QC_Report): one b=0
+// volume (alone in its shell: no neighbor, empty ndc), b-values jittered around the shell (799/800/801).
+describe('real run format', () => {
+  const ndc = table(`
+    stage volume original_index bval neighbor ndc bad_slices
+    raw 0 0 0 - - 0
+    raw 1 1 800 4 0.77 0
+    raw 2 2 799 3 0.87 0
+    raw 3 3 801 2 0.87 0
+    raw 4 4 800 1 0.77 0
+    raw 5 5 800 6 0.49 0
+    raw 6 6 800 5 0.49 0
+    raw 7 7 800 8 0.85 0
+    raw 8 8 801 7 0.85 0
+    raw 9 9 800 10 0.83 0
+    raw 10 10 799 9 0.83 0
+  `);
+  // the empty neighbor / ndc cells of the b=0 row ('-' above)
+  ndc.rows[0].neighbor = '';
+  ndc.rows[0].ndc = '';
+  const run = emptyRun({ ndc: { path: 'n.tsv', table: ndc, preview: false, duplicates: 0 }, historyFound: true,
+    inputs: ['/in/dwi.nrrd'], moduleExclusions: [{ module: 'MANUAL_Exclude', originals: [9] }], nOriginal: 11 });
+
+  it('skips the b=0 alone in its shell and groups the jittered b-values into one shell', () => {
+    const r = suggestVolumes(run, identityTarget(11, 'input', ''), DEFAULT_RULES);
+    expect(r.sources.find((s) => s.id === 'image_ndc')?.state).toBe('used');
+    // a mutual-neighbor pair has the same NDC: both are flagged, each naming the other
+    expect(r.suggestions.filter((s) => s.reasons.some((x) => x.rule === 'ndc_mad')).map((s) => [s.original, s.reasons[0].text])).toEqual([
+      [5, 'NDC 0.49 (raw, neighbor: original volume 6): > 3 MADs below the shell median'],
+      [6, 'NDC 0.49 (raw, neighbor: original volume 5): > 3 MADs below the shell median'],
+    ]);
+  });
+
+  it('gives a volume excluded only by a module of the run its b-value from the QC tables', () => {
+    const r = suggestVolumes(run, identityTarget(11, 'input', ''), DEFAULT_RULES);
+    const nine = r.suggestions.find((s) => s.original === 9)!;
+    expect(nine.reasons.map((x) => x.rule)).toEqual(['MANUAL_Exclude']);
+    expect(nine.bval).toBe(800);
   });
 });
