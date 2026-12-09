@@ -23,6 +23,16 @@
                           </q-tooltip>
                       </div>
                     </template>
+                    <template v-else-if="paramType(param.type) === 'index-list'">
+                      <div class="row">
+                          <div class="col-12">
+                            <q-input :disable="disable || param.disabled || !conditionCheck(parameters.val, param.disable_if)" dense :label="param.caption" type="text" hint="Comma-separated indices, e.g. 0,5,12" :rules="[validIndexList]" v-model="parameters.val[param.name]" @blur="cleanIndexList(param.name)"/>
+                          </div>
+                          <q-tooltip v-if="param.description">
+                            {{ param.description }}
+                          </q-tooltip>
+                      </div>
+                    </template>
                     <template :disable="disable" v-else-if="paramType(param.type) === 'array'">
                       <div class="row">
                           <div class="col-12">
@@ -127,7 +137,7 @@
 
 import { defineComponent, onMounted, watch, reactive, computed} from 'vue';
 import lodash from 'lodash';
-import { conditionCheck } from 'src/utils';
+import { conditionCheck, conditionMatches } from 'src/utils';
 import RemoteFileInput from 'src/components/RemoteFileInput.vue';
 import StringDictionaryEditor from 'src/components/StringDictionaryEditor.vue';
 
@@ -146,7 +156,10 @@ function paramType(from): string {
     'component':'component',
     'checkbox':'boolean',
     'array' : 'array',
-    'dictionary': 'dictionary'
+    'dictionary': 'dictionary',
+    'file': 'filepath-remote',
+    'directory': 'dirpath-remote',
+    'object-array': 'index-list'
   }
   return typemap[from];
 }
@@ -177,7 +190,59 @@ export default defineComponent({
     const parameters = reactive<any>({val: null});
     const currentTemplate = computed(() => props.template);
     const model_computed = computed(() => props.modelValue);
+    // A select whose options depend on other fields (candidate-level `if:`) can be left holding a
+    // value that is no longer offered, e.g. MULTI_SHELL_Estimate model 'dti' after tool -> amico.
+    // Reset it to its default if that is offered, else to the first offered option. Repeat, since
+    // one reset can change what another select offers.
+    function reconcileSelects(): boolean {
+      if (!parameters.val || !props.template) return false;
+      let changed = false;
+      for (let pass = 0; pass < 10; pass += 1) {
+        let passChanged = false;
+        lodash.forEach(props.template, (param: any) => {
+          if (paramType(param.type) !== 'select' || !Array.isArray(param.candidates)) return;
+          if (!param.candidates.some((c: any) => c && typeof c === 'object' && 'if' in c)) return;
+          const offered = filterCanidates(parameters.val, param.candidates).map((c: any) => (c && typeof c === 'object' ? c.value : c));
+          if (offered.length === 0) return;
+          const current = parameters.val[param.name];
+          if (offered.some((v) => conditionMatches(v, current))) return;
+          parameters.val[param.name] = offered.some((v) => conditionMatches(v, param.default_value)) ? param.default_value : offered[0];
+          passChanged = true;
+        });
+        if (!passChanged) break;
+        changed = true;
+      }
+      return changed;
+    }
+    // Index lists (type object-array, e.g. MANUAL_Exclude gradientsToExclude): an emptied field is an
+    // empty list, not '' (the backend does int('') on it).
+    function normalizeIndexLists(): boolean {
+      if (!parameters.val || !props.template) return false;
+      let changed = false;
+      lodash.forEach(props.template, (param: any) => {
+        if (paramType(param.type) !== 'index-list') return;
+        const v = parameters.val[param.name];
+        if (typeof v === 'string' && v.trim() === '') {
+          parameters.val[param.name] = [];
+          changed = true;
+        }
+      });
+      return changed;
+    }
+    function cleanIndexList(name: string) {
+      const v = parameters.val?.[name];
+      if (typeof v !== 'string') return;
+      const parts = v.split(',').map((x) => x.trim()).filter((x) => x !== '');
+      parameters.val[name] = parts.length > 0 ? parts.join(',') : [];
+    }
+    function validIndexList(v: any) {
+      if (v === null || v === undefined || Array.isArray(v)) return true;
+      const parts = String(v).split(',').map((x) => x.trim()).filter((x) => x !== '');
+      return parts.every((x) => /^\d+$/.test(x)) || 'Only non-negative whole numbers separated by commas';
+    }
     watch(parameters, (nv, ov) => {
+      // Fixing a value re-triggers this watcher, which then emits the corrected parameters.
+      if (normalizeIndexLists() || reconcileSelects()) return;
       ctx.emit('update:modelValue', nv.val);
       ctx.emit('changedParam', nv.val);
     });
@@ -207,6 +272,8 @@ export default defineComponent({
       onDev,
       conditionCheck,
       paramType,
+      cleanIndexList,
+      validIndexList,
       onChangedDir,
       filterCanidates,
 
