@@ -1,7 +1,8 @@
 import { defineStore, storeToRefs } from 'pinia';
 import { useInterval, useClientStore, useGlobalNotification } from './dtiplayground';
 import lodash from 'lodash';
-import { Geometry } from 'src/components/geometry';
+import { Geometry, baseName } from 'src/components/geometry';
+import { fileUrl } from 'src/api/files';
 import vtkURLExtract from '@kitware/vtk.js/Common/Core/URLExtract';
 
 export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
@@ -12,6 +13,8 @@ export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
     container: null,
     url: null,
     localFile: null,
+    serverFolder: '/', // last folder browsed for "Open from server"
+    serverFiles: [] as string[], // server paths of the last "Open from server" load
     background: [0,0,0],
     // Defaults are option *values* (see Geometry) matching a freshly created actor.
     colorBy : ':', // Solid color
@@ -45,9 +48,24 @@ export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
       this.userParams.fileURL = [this.url];
       return this.geometry.load(this.userParams, progress_callback);
     },
+    // Download URLs of server files (absolute paths).
+    async serverFileUrls(paths: string[]): Promise<string[]> {
+      return Promise.all(paths.map((p) => fileUrl(p)));
+    },
+    // Load server files through their download URLs (see serverFileUrls); the base names are the
+    // data set names. geometry.load is started synchronously (load generation, see TractViewer.runLoad).
+    loadFromServer(paths: string[], urls: string[], progress_callback: any) {
+      const params: any = this.userParams;
+      const geometry: any = this.geometry;
+      this.serverFiles = paths;
+      params.files = null;
+      params.fileURL = urls;
+      return geometry.load({ fileURL: urls, names: paths.map(baseName) }, progress_callback);
+    },
     reset() {
       this.url= null;
       this.localFile= null;
+      this.serverFiles = [];
       this.background=[0,0,0];
       this.colorBy =':';
       this.representation= '1:2:0';

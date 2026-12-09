@@ -2,6 +2,44 @@
 /* eslint-disable no-underscore-dangle */
 import axios from 'axios';
 
+// A process started by the web server (multiprocessing child of the server process).
+export interface ServerProcess {
+  pid: number;
+  name: string; // the execution id for pipeline runs (dmriprep, dmrifiberprofile, dmriatlas)
+}
+
+// Normalise the response of GET /api/v1/process: { request_id, data: [{ pid, name }, ...] }
+// (ApplicationAPI.getProcesses: multiprocessing.active_children()). A bare list is accepted too.
+// Invalid entries are dropped, pids are numbers, the result is sorted by pid without duplicates.
+export function normalizeProcessList(res: any): ServerProcess[] {
+  const list: any[] = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+  const byPid = new Map<number, ServerProcess>();
+  list.forEach((p) => {
+    if (!p || typeof p !== 'object') return;
+    const pid = typeof p.pid === 'string' && p.pid.trim() !== '' ? Number(p.pid) : p.pid;
+    if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) return;
+    byPid.set(pid, { pid, name: p.name === undefined || p.name === null ? '' : String(p.name) });
+  });
+  return Array.from(byPid.values()).sort((a, b) => a.pid - b.pid);
+}
+
+// The kill response carries no information: poll the list until pid is gone. Resolves with the last
+// list and whether the pid is gone (false: still listed after all attempts).
+export async function waitForProcessGone(
+  list: () => Promise<ServerProcess[]>,
+  pid: number,
+  attempts = 5,
+  delayMs = 500,
+): Promise<{ gone: boolean, processes: ServerProcess[] }> {
+  let processes: ServerProcess[] = [];
+  for (let i = 0; i < attempts; i += 1) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    processes = await list();
+    if (!processes.some((p) => p.pid === pid)) return { gone: true, processes };
+  }
+  return { gone: false, processes };
+}
+
 export default class Client {
   public axios;
 
@@ -60,6 +98,16 @@ export default class Client {
   }
 
   // General process
+  // Processes started by the server (see normalizeProcessList for the response).
+  async listProcesses(): Promise<ServerProcess[]> {
+    return this.axios.get('/api/v1/process').then((r) => {
+      return normalizeProcessList(r.data);
+    }).catch((e) => {
+      throw e;
+    });
+  }
+  // Kills the multiprocessing child with this pid or name (execution id). The response data is
+  // always an empty list (the backend consumes its filter iterator before building it).
   async KillByPID(pid): Promise<any> {
     return this.axios.delete(`/api/v1/process/${pid}`).then((r) => {
       return r.data;

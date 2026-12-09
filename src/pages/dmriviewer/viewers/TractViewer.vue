@@ -2,7 +2,17 @@
   <div class="q-pa-auto content-body">
     <div class="q-pa-auto row">
       <div class="q-pa-auto col-sm-5 col-xs-12">
-        <q-input ref="fileInput" dense v-model="localFile" type="file" accept=".vtp">
+        <RemoteFileSelectDialog ref="serverDialog" multiple :extensions="extensions" :root="serverFolder"
+                                v-on:changed-dir="onServerDirChanged" @update:modelValue="onServerFilesSelected"/>
+        <div class="row items-center q-py-xs">
+          <q-btn dense no-caps outline color="primary" icon="folder_open" label="Open from server" @click="openServerDialog">
+            <q-tooltip>Load .vtp / .vtk files from the server (shift/ctrl-click to select several), e.g. the fiber files EXTRACT_Profile writes with "Write fiber files"</q-tooltip>
+          </q-btn>
+          <q-btn v-if="serverFiles.length > 0" dense flat color="primary" icon="refresh" @click="reloadServerFiles">
+            <q-tooltip>Reload the server files</q-tooltip>
+          </q-btn>
+        </div>
+        <q-input ref="fileInput" dense v-model="localFile" type="file" accept=".vtp,.vtk">
             <template v-slot:append="prop">
               <q-btn flat color="primary" icon="refresh" @click="loadFromFile"></q-btn>
             </template>
@@ -17,6 +27,14 @@
         <q-select v-if="geometry" v-model="representation" dense map-options  emit-value :options="geometry.representationList" label="Representation"/>
         <q-select v-if="geometry" v-model="colorPreset" dense map-options options-dense emit-value :options="geometry.colorPresets" label="Color Preset"/>
         <q-select v-if="geometry" v-model="component" dense map-options  emit-value :options="geometry.componentOptionList" label="Component"/>
+        <div v-if="geometry && geometry.datasetNames.length > 1" class="q-py-xs">
+          <q-chip v-for="name in geometry.datasetNames" :key="name" dense clickable
+                  :icon="geometry.isDatasetVisible(name) ? 'visibility' : 'visibility_off'"
+                  @click="toggleDataset(name)">
+            {{ name }}
+          </q-chip>
+        </div>
+        <div v-else-if="geometry && geometry.datasetNames.length === 1" class="text-caption q-py-xs">{{ geometry.datasetNames[0] }}</div>
         <template v-if="geometry">
           <div class="row" v-if="geometry.source">
             <div class="q-pa-xs col-12">
@@ -49,7 +67,8 @@ import { useQuasar } from 'quasar';
 import { useClientStore, useInterval,useGlobalNotification,  useGlobalVariables } from 'src/stores/dtiplayground';
 
 import vtkURLExtract from '@kitware/vtk.js/Common/Core/URLExtract';
-import { Geometry } from 'src/components/geometry';
+import { Geometry, GEOMETRY_EXTENSIONS } from 'src/components/geometry';
+import RemoteFileSelectDialog from 'src/components/RemoteFileSelectDialog.vue';
 import { useDMRIViewer_TractViewer } from 'src/stores/dmriviewer';
 
 const backgroundOptions = [
@@ -60,9 +79,7 @@ const backgroundOptions = [
 export default defineComponent({
   props: {
   },
-  components: { 
-
-              },
+  components: { RemoteFileSelectDialog },
   setup (props, ctx) {
     const root = ref<string>('/');
     const progress = ref(0);
@@ -75,6 +92,8 @@ export default defineComponent({
             userParams,
             localFile,
             url,
+            serverFolder,
+            serverFiles,
             container,
             background,
             colorBy,
@@ -110,6 +129,7 @@ export default defineComponent({
     async function clear(ev) {
       localFile.value = null;
       url.value = null;
+      serverFiles.value = [];
       progress.value = 0;
       geometry.value.clear();
       resetControls();
@@ -121,9 +141,10 @@ export default defineComponent({
       resetControls();
       try {
         if (await loading === false) return; // superseded by a newer load
-      } catch (e) {
+      } catch (e: any) {
         console.log(e);
-        $q.notify({message: 'Failed to load tract file', timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
+        const detail = e?.message ? `: ${e.message}` : '';
+        $q.notify({message: `Failed to load tract file${detail}`, timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
       }
       progress.value = 0;
     }
@@ -134,6 +155,35 @@ export default defineComponent({
     async function loadFromUrl(ev) {
       if (!url.value) return;
       await runLoad(() => $r.loadFromUrl(progressCallback));
+    }
+    const serverDialog = ref<any>(null);
+    function openServerDialog() {
+      serverDialog.value?.openModal();
+    }
+    function onServerDirChanged(dir: string) {
+      serverFolder.value = dir;
+    }
+    async function loadServerFiles(paths: string[]) {
+      if (paths.length === 0) return;
+      let urls: string[];
+      try {
+        urls = await $r.serverFileUrls(paths);
+      } catch (e) {
+        console.log(e);
+        $q.notify({message: 'Cannot reach the server', timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
+        return;
+      }
+      await runLoad(() => $r.loadFromServer(paths, urls, progressCallback));
+    }
+    async function onServerFilesSelected(selection: any[]) {
+      const paths = (selection || []).filter((f) => f && !f.is_dir && f.path).map((f) => String(f.path));
+      await loadServerFiles(paths);
+    }
+    async function reloadServerFiles() {
+      await loadServerFiles([...serverFiles.value]);
+    }
+    function toggleDataset(name: string) {
+      geometry.value.setDatasetVisibility(name, !geometry.value.isDatasetVisible(name));
     }
     watch(localFile, (nv, ov) => {
       loadFromFile();
@@ -193,6 +243,15 @@ export default defineComponent({
       clear,
       url,
       loadFromUrl,
+      extensions: GEOMETRY_EXTENSIONS,
+      serverDialog,
+      serverFolder,
+      serverFiles,
+      openServerDialog,
+      onServerDirChanged,
+      onServerFilesSelected,
+      reloadServerFiles,
+      toggleDataset,
       loadFromFile,
     }
   }
