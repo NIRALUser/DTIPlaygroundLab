@@ -1,0 +1,7 @@
+state: done
+started: '2026-10-14T06:13:50'
+host: node01.cluster.example
+slurm_job_id: '4852448'
+finished: '2026-10-16T06:39:20'
+seconds: 174330
+exit_code: 0

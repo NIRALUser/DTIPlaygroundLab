@@ -1,0 +1,135 @@
+{
+ "application": "dmrifiberprofile",
+ "version": "0.9.19",
+ "modules": {
+  "system": [
+   {
+    "name": "EXTRACT_Profile",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/fiberprofile/modules/EXTRACT_Profile"
+   },
+   {
+    "name": "IDENTITY_Process",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/fiberprofile/modules/IDENTITY_Process"
+   }
+  ],
+  "user": []
+ },
+ "protocol_template": {
+  "version": 0.1,
+  "options": {
+   "system": {
+    "available_types": [
+     "boolean",
+     "integer",
+     "float",
+     "string",
+     "file",
+     "directory",
+     "list",
+     "queue",
+     "matrix",
+     "object-array"
+    ]
+   },
+   "settings": null,
+   "io": {
+    "input_datasheet": {
+     "type": "filepath-remote",
+     "caption": "Input Data Sheet",
+     "default_value": null,
+     "description": "Input data sheet containing file paths for the tensor/scalar images and deformation fields",
+     "name": "input_datasheet"
+    },
+    "output_directory": {
+     "type": "dirpath-remote",
+     "caption": "Output Directory",
+     "default_value": null,
+     "description": "Output directory storing the results and generated files",
+     "name": "output_directory"
+    },
+    "output_filename_base": {
+     "type": "string",
+     "default_value": null,
+     "caption": "Output basename",
+     "description": "Final output base name",
+     "name": "output_filename_base"
+    },
+    "num_threads": {
+     "type": "number",
+     "caption": "Number of Threads to Use",
+     "default_value": 1,
+     "description": "Number of threads to use for the process",
+     "name": "num_threads"
+    }
+   },
+   "execution": {
+    "options": {
+     "overwrite": {
+      "type": "boolean",
+      "caption": "Overwrite",
+      "default_value": false,
+      "description": "Overwrite the files"
+     },
+     "skip": {
+      "type": "boolean",
+      "caption": "Skip This Module",
+      "default_value": false,
+      "description": "Skip this module and pass the data to the next module"
+     }
+    },
+    "pipeline": {
+     "type": "queue",
+     "caption": "Pipeline Queue",
+     "candidates": [
+      {
+       "value": "IDENTITY_Process",
+       "caption": "Identity Process",
+       "description": "Just pass image to the next module"
+      },
+      {
+       "value": "EXTRACT_Profile",
+       "caption": "Extract Profile",
+       "description": "Extract profile for fiber tract(s)"
+      }
+     ],
+     "default_value": [
+      "EXTRACT_Profile"
+     ],
+     "description": "Pipeline queue which executes as first in first processed."
+    }
+   }
+  },
+  "ui": {
+   "execution": [
+    {
+     "type": "filepath-remote",
+     "caption": "Input Data Sheet",
+     "default_value": null,
+     "description": "Input data sheet containing file paths for the tensor/scalar images and deformation fields",
+     "name": "input_datasheet"
+    },
+    {
+     "type": "dirpath-remote",
+     "caption": "Output Directory",
+     "default_value": null,
+     "description": "Output directory storing the results and generated files",
+     "name": "output_directory"
+    },
+    {
+     "type": "string",
+     "default_value": null,
+     "caption": "Output basename",
+     "description": "Final output base name",
+     "name": "output_filename_base"
+    },
+    {
+     "type": "number",
+     "caption": "Number of Threads to Use",
+     "default_value": 1,
+     "description": "Number of threads to use for the process",
+     "name": "num_threads"
+    }
+   ]
+  }
+ }
+}

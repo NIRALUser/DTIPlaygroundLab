@@ -1,0 +1,356 @@
+{
+ "application": "dmriprep",
+ "version": "0.9.19",
+ "modules": {
+  "system": [
+   {
+    "name": "BASELINE_Average",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/BASELINE_Average"
+   },
+   {
+    "name": "BRAIN_Mask",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/BRAIN_Mask"
+   },
+   {
+    "name": "BRAIN_Tractography",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/BRAIN_Tractography"
+   },
+   {
+    "name": "DTI_Estimate",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/DTI_Estimate"
+   },
+   {
+    "name": "DTI_Register",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/DTI_Register"
+   },
+   {
+    "name": "DWI_Denoise",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/DWI_Denoise"
+   },
+   {
+    "name": "EDDYMOTION_Correct",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/EDDYMOTION_Correct"
+   },
+   {
+    "name": "GIBBS_Correct",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/GIBBS_Correct"
+   },
+   {
+    "name": "IDENTITY_Process",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/IDENTITY_Process"
+   },
+   {
+    "name": "IMAGE_Filter",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/IMAGE_Filter"
+   },
+   {
+    "name": "INTERLACE_Check",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/INTERLACE_Check"
+   },
+   {
+    "name": "MANUAL_Exclude",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/MANUAL_Exclude"
+   },
+   {
+    "name": "MULTI_SHELL_Estimate",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/MULTI_SHELL_Estimate"
+   },
+   {
+    "name": "QC_Report",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/QC_Report"
+   },
+   {
+    "name": "SLICE_Check",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/SLICE_Check"
+   },
+   {
+    "name": "SUSCEPTIBILITY_Correct",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/SUSCEPTIBILITY_Correct"
+   },
+   {
+    "name": "UTIL_Merge",
+    "path": "/opt/conda/lib/python3.11/site-packages/dtiplayground/dmri/preprocessing/modules/UTIL_Merge"
+   }
+  ],
+  "user": []
+ },
+ "protocol_template": {
+  "version": 0.1,
+  "options": {
+   "system": {
+    "available_types": [
+     "boolean",
+     "number",
+     "array",
+     "integer",
+     "float",
+     "string",
+     "file",
+     "directory",
+     "list",
+     "queue",
+     "matrix",
+     "object-array"
+    ]
+   },
+   "settings": null,
+   "io": {
+    "output_directory": {
+     "type": "dirpath-remote",
+     "caption": "Output Directory",
+     "default_value": null,
+     "description": "Output directory storing the results and generated files",
+     "name": "output_directory"
+    },
+    "input_image_1": {
+     "type": "filepath-remote",
+     "caption": "Image File",
+     "default_value": null,
+     "description": "Image File (For Susceptibility correction, this image should be with R,A (F),S direction first (RL, FH, AP, SI))",
+     "name": "input_image_1"
+    },
+    "input_image_2": {
+     "type": "filepath-remote-mult",
+     "caption": "Optional Image File",
+     "default_value": null,
+     "description": "Optional image for multi input pipeline, e.g. SUSCEPTIBILITY_Correct module or UTIL_Merge module",
+     "name": "input_image_2"
+    },
+    "num_threads": {
+     "type": "number",
+     "caption": "Number of Threads to Use",
+     "default_value": 1,
+     "description": "Number of threads to use for the process",
+     "name": "num_threads"
+    },
+    "output_format": {
+     "type": "list",
+     "caption": "Output image type",
+     "default_value": null,
+     "description": "Output image format (NRRD/NIFTI), if not set input image type will be used.",
+     "candidates": [
+      {
+       "value": null,
+       "caption": "Same as input",
+       "description": "Same file format will be used for the final output."
+      },
+      {
+       "value": "nrrd",
+       "caption": "NRRD file",
+       "description": "NRRD file type for final output"
+      },
+      {
+       "value": "nifti",
+       "caption": "NIFTI file",
+       "description": "NIFTI file type for final output"
+      }
+     ],
+     "name": "output_format"
+    },
+    "baseline_threshold": {
+     "type": "float",
+     "caption": "B0 Threshold",
+     "description": "B0 Threshold value (default - 10.0)",
+     "default_value": 10,
+     "name": "baseline_threshold"
+    },
+    "no_output_image": {
+     "type": "boolean",
+     "default_value": false,
+     "caption": "Omit Final Output",
+     "description": "No final image output (utility purpose)",
+     "name": "no_output_image"
+    },
+    "output_filename_base": {
+     "type": "string",
+     "default_value": null,
+     "caption": "Output basename",
+     "description": "Final output base name",
+     "name": "output_filename_base"
+    }
+   },
+   "execution": {
+    "options": {
+     "overwrite": {
+      "type": "boolean",
+      "caption": "Overwrite",
+      "default_value": false,
+      "description": "Owerwrite the files"
+     },
+     "skip": {
+      "type": "boolean",
+      "caption": "Skip This Module",
+      "default_value": false,
+      "description": "Skip this module and pass the image to the next module"
+     },
+     "write_image": {
+      "type": "boolean",
+      "caption": "Write Output Image",
+      "default_value": false,
+      "description": "This will generate intermediate image file of this module's output (not recommended)"
+     }
+    },
+    "pipeline": {
+     "type": "queue",
+     "caption": "Pipeline Queue",
+     "candidates": [
+      {
+       "value": "DWI_Denoise",
+       "caption": "Denoising",
+       "description": "Denoising with DIPY (MP-PCA or Patch2Self), first in the pipeline on the raw images"
+      },
+      {
+       "value": "GIBBS_Correct",
+       "caption": "Gibbs Ringing Removal",
+       "description": "Gibbs ringing removal with DIPY (full Fourier acquisitions), after DWI_Denoise and before any interpolation"
+      },
+      {
+       "value": "SLICE_Check",
+       "caption": "Slicewise Check",
+       "description": "Check and remove outlier gradient volume based on slicewise correlation."
+      },
+      {
+       "value": "INTERLACE_Check",
+       "caption": "Interlace Correlation Check",
+       "description": "Check and remove outliers across the gradient volumes, check translation and rotation between two interlaced volumes."
+      },
+      {
+       "value": "BASELINE_Average",
+       "caption": "Baseline Average",
+       "description": "Average baselines with given b0 thredhold level (default = 10)"
+      },
+      {
+       "value": "SUSCEPTIBILITY_Correct",
+       "caption": "Susceptibility correction",
+       "description": "Populate topup parameter for susceptibility correction in EDDYMOTION_Correct"
+      },
+      {
+       "value": "EDDYMOTION_Correct",
+       "caption": "Eddy motion Correction",
+       "description": "Eddymotion correction for both standalone single file process and phase encoded inputs with topup parameter generated in SUSCEPTIBILITY_Correct module."
+      },
+      {
+       "value": "BRAIN_Mask",
+       "caption": "Brain Masking",
+       "description": "Brain masking using fsl bet or antspynet"
+      },
+      {
+       "value": "BRAIN_Tractography",
+       "caption": "Brain Tractography",
+       "description": "Generate tractogram of the whole brain."
+      },
+      {
+       "value": "DTI_Estimate",
+       "caption": "Estimate DTI",
+       "description": "Estimation of DTI scalars by DIPY or dtiestim"
+      },
+      {
+       "value": "MULTI_SHELL_Estimate",
+       "caption": "Estimate Various Types of DWI",
+       "description": "Estimation of DWI using DIPY, MRTRIX3, or AMICCO"
+      },
+      {
+       "value": "DTI_Register",
+       "caption": "Register DTI (DTI-Reg or TensorSVF)",
+       "description": "Register DTI Image using DTI-Reg (ANTs) or the diffeomorphic tensor registration TensorSVF"
+      },
+      {
+       "value": "MANUAL_Exclude",
+       "caption": "Exclude Gradients",
+       "description": "Manual Exclusion of Gradient volume"
+      },
+      {
+       "value": "QC_Report",
+       "caption": "QC Report",
+       "description": "Generate report documents"
+      }
+     ],
+     "default_value": [
+      "SLICE_Check",
+      "INTERLACE_Check",
+      "EDDYMOTION_Correct",
+      "QC_Report"
+     ],
+     "description": "Pipeline queue which executes as first in first processed."
+    }
+   }
+  },
+  "ui": {
+   "execution": [
+    {
+     "type": "dirpath-remote",
+     "caption": "Output Directory",
+     "default_value": null,
+     "description": "Output directory storing the results and generated files",
+     "name": "output_directory"
+    },
+    {
+     "type": "filepath-remote",
+     "caption": "Image File",
+     "default_value": null,
+     "description": "Image File (For Susceptibility correction, this image should be with R,A (F),S direction first (RL, FH, AP, SI))",
+     "name": "input_image_1"
+    },
+    {
+     "type": "filepath-remote-mult",
+     "caption": "Optional Image File",
+     "default_value": null,
+     "description": "Optional image for multi input pipeline, e.g. SUSCEPTIBILITY_Correct module or UTIL_Merge module",
+     "name": "input_image_2"
+    },
+    {
+     "type": "number",
+     "caption": "Number of Threads to Use",
+     "default_value": 1,
+     "description": "Number of threads to use for the process",
+     "name": "num_threads"
+    },
+    {
+     "type": "list",
+     "caption": "Output image type",
+     "default_value": null,
+     "description": "Output image format (NRRD/NIFTI), if not set input image type will be used.",
+     "candidates": [
+      {
+       "value": null,
+       "caption": "Same as input",
+       "description": "Same file format will be used for the final output."
+      },
+      {
+       "value": "nrrd",
+       "caption": "NRRD file",
+       "description": "NRRD file type for final output"
+      },
+      {
+       "value": "nifti",
+       "caption": "NIFTI file",
+       "description": "NIFTI file type for final output"
+      }
+     ],
+     "name": "output_format"
+    },
+    {
+     "type": "float",
+     "caption": "B0 Threshold",
+     "description": "B0 Threshold value (default - 10.0)",
+     "default_value": 10,
+     "name": "baseline_threshold"
+    },
+    {
+     "type": "boolean",
+     "default_value": false,
+     "caption": "Omit Final Output",
+     "description": "No final image output (utility purpose)",
+     "name": "no_output_image"
+    },
+    {
+     "type": "string",
+     "default_value": null,
+     "caption": "Output basename",
+     "description": "Final output base name",
+     "name": "output_filename_base"
+    }
+   ]
+  }
+ }
+}
