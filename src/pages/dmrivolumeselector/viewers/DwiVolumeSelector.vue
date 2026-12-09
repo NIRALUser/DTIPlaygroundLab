@@ -104,13 +104,13 @@
               <div class="row q-pa-none">
                 <div class="col-sm-10 col-xs-12 ">
                   <q-item v-if="sag_check">
-                    <DWIVolumeSelectorComponent title="Sagittal" @selected="updateSelected"  :selected_images="selected_images" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="0" :slice-index="slices.x" :num_col="num_col"/>
+                    <DWIVolumeSelectorComponent title="Sagittal" @selected="updateSelected"  :selected_images="selected_images" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="0" :slice-index="slices.x" :num_col="columns"/>
                   </q-item>
                   <q-item v-if="cor_check">
-                    <DWIVolumeSelectorComponent title="Coronal" @selected="updateSelected" :selected_images="selected_images" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="1" :slice-index="slices.y" :num_col="num_col"/>
+                    <DWIVolumeSelectorComponent title="Coronal" @selected="updateSelected" :selected_images="selected_images" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="1" :slice-index="slices.y" :num_col="columns"/>
                   </q-item>
                   <q-item v-if="axi_check">
-                    <DWIVolumeSelectorComponent title="Axial" @selected="updateSelected" :selected_images="selected_images" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="2" :slice-index="slices.z" :num_col="num_col"/>
+                    <DWIVolumeSelectorComponent title="Axial" @selected="updateSelected" :selected_images="selected_images" :image-meta="imageMeta" :width="image_size.width" :height="image_size.height" :base-url="`${baseurl}/api/v1/dwi`" :axis-index="2" :slice-index="slices.z" :num_col="columns"/>
                   </q-item>
                 </div>
                 <div class="col-sm-2 col-xs-12 ">
@@ -234,9 +234,7 @@ export default defineComponent({
             inProgress,  
             selectedFile } = storeToRefs($r);
 
-    const { pipeline,
-            execution,
-            inProgress : prepProgress, 
+    const { inProgress : prepProgress, 
             isSuccessful : prepSuccessful,
             execution_command, 
             isFailed : prepFailed } = storeToRefs($p);
@@ -249,6 +247,7 @@ export default defineComponent({
     const cor_check = ref<boolean>(false);
     const axi_check = ref<boolean>(false);
     const num_col = ref<number>(5);
+    const columns = ref<number>(5); // sanitised num_col passed to the components
     const slice_index = ref<number>(0);
     const slide_value = ref<number>(0);
     const current_slice = ref<number>(0);
@@ -287,8 +286,6 @@ export default defineComponent({
     }
     function updateSelected(ev) {
       const copy_selected = selected_images.value;
-      const image = document.getElementById(`image_${ev.toString()}`);
-      const image_parent = image?.parentElement;
       if (selected_images.value.includes(ev)) {
         const index = selected_images.value.indexOf(ev);
         copy_selected.splice(index, 1);
@@ -338,16 +335,25 @@ export default defineComponent({
 
     async function execute(ev) {
       prep_pipeline[0].value.protocol.gradientsToExclude = selected_str.value;
-      pipeline.value = prep_pipeline;
-      execution.value.output_directory = output_path.value
-      execution.value.input_image_1 = selectedFile.value;
-      await $p.execute();
+      // Pass our own pipeline/execution so the shared DMRI Prep store state is left untouched.
+      const localExecution = {
+        ...execution_prep,
+        output_directory: output_path.value,
+        input_image_1: selectedFile.value,
+      };
+      await $p.execute({ pipeline: prep_pipeline, execution: localExecution });
     }
     watch(selectedFile, async (nv, ov) => {
       // console.log(nv);
       if(nv) {
         inProgress.value = true;
         const res = await $r.loadImageAsCache(nv);
+        if (res === null) return; // superseded by a newer load, which owns the state
+        if (!res) {
+          inProgress.value = false;
+          $q.notify({message: `Failed to load ${nv}`, timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
+          return;
+        }
         // console.log(res);
         imageMeta.value = res.data;
         // console.log(imageMeta.value);
@@ -373,20 +379,53 @@ export default defineComponent({
       }
     });
     watch(slice_index, async (nv, ov) => {
+      // Ignore empty/invalid input; otherwise force an integer within the active axis.
+      if (typeof nv !== 'number' || !Number.isFinite(nv)) return;
+      const size = imageMeta.value?.meta.info.sizes[current_slice.value];
+      let clamped = Math.max(0, Math.round(nv));
+      if (size) clamped = Math.min(clamped, size - 1);
+      if (clamped !== nv) {
+        slice_index.value = clamped;
+        return;
+      }
       slide_value.value = nv;
       if (current_slice.value === 0) slices.value.x = nv;
       if (current_slice.value === 1) slices.value.y = nv;
       if (current_slice.value === 2) slices.value.z = nv;        
+    });
+    watch(num_col, (nv, ov) => {
+      if (typeof nv !== 'number' || !Number.isFinite(nv)) return;
+      const clamped = Math.max(1, Math.round(nv));
+      if (clamped !== nv) {
+        num_col.value = clamped;
+        return;
+      }
+      columns.value = nv;
     });
     watch(selected_images, async (nv, ov) => {
       console.log(nv);
     });
     onBeforeMount(async () => {
     });
+    // The backend DWI cache is shared with the DWI Viewer: when coming back to this
+    // page with an image already shown, reload it so the cache matches what is displayed.
+    async function reloadCache() {
+      const file = selectedFile.value;
+      if (!file || !imageMeta.value) return;
+      inProgress.value = true;
+      const res = await $r.loadImageAsCache(file);
+      if (res === null) return;
+      inProgress.value = false;
+      if (!res) {
+        $q.notify({message: `Failed to reload ${file}`, timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
+        return;
+      }
+      if (selectedFile.value === file) imageMeta.value = res.data;
+    }
     onMounted(async () => {
+      reloadCache();
       const client = await $c.client;
       await $p.initialize();
-      execution.value = execution_prep;
       baseurl.value = await client.serverURL;
       // console.log(baseurl.value);
       if (baseurl.value ==='/') {
@@ -410,6 +449,7 @@ export default defineComponent({
       cor_check,
       axi_check,
       num_col,
+      columns,
       slice_index,
       current_slice,
       slide_value,

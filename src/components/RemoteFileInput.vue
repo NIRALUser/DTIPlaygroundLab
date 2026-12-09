@@ -1,6 +1,6 @@
 <template>
   <div>
-   <RemoteFileSelectDialog :extentions="extensions" :root="rootDir" v-on:changed-dir="onChangedDir"  ref="fileDialog" :multiple="multiple" :directory="directory" v-model="selectedFiles.val"/>
+   <RemoteFileSelectDialog :extensions="extensions" :root="rootDir" v-on:changed-dir="onChangedDir"  ref="fileDialog" :multiple="multiple" :directory="directory" v-model="selectedFiles.val"/>
    <q-input  :disable="disable" clearable v-model = "singleFile.val" :label="label">
       <template v-slot:append>
         <q-icon name="attach_file" @click="openDialog"/>
@@ -58,7 +58,11 @@ export default defineComponent({
     const multiple_flag = computed(() => props.multiple);
 
     watch(model_computed,(nv, ov) => {
-      if (!nv) return;
+      if (!nv) {
+        // model cleared from the parent: clear the displayed value too
+        singleFile.val = nv;
+        return;
+      }
       const split_path = nv.split(',');
       let path_array: any[] = []
       split_path.forEach(path => {
@@ -86,7 +90,9 @@ export default defineComponent({
           // const tmp = singleFile.val.split('/');
           // const parent = tmp.splice(0,tmp.length-1).join('/');
           // const name = tmp[tmp.length-1];
-          const [ parent, name ] = ParentNameFromPath(singleFile.val);
+          // in multiple mode the value is a comma-separated list: use the first path
+          const firstPath = singleFile.val.split(',')[0].trim();
+          const [ parent, name ] = ParentNameFromPath(firstPath);
           rootDir.value = parent;          
         }
       }

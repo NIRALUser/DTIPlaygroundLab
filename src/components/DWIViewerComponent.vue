@@ -55,27 +55,23 @@ export default defineComponent({
   setup (props, ctx) {
     const $r = useDMRIViewer_DWIViewer();
     const imageUrl = ref<string|null>(null);
-    const image_computed = computed(() => props.imageMeta);
-    const base_url_computed = computed(() => props.baseUrl);
-    const gradient_computed = computed(() => props.gradientIndex);
-    const slice_computed = computed(() => props.sliceIndex);
-    const threshold_computed = computed(() => props.threshold);
-    watch(image_computed, (nv_ov) => {
-      updateImage();
-    });
-    function updateImage() {
-      imageUrl.value = `${props.baseUrl}/${props.imageMeta.filename.replaceAll('/','_')}/${props.gradientIndex}/${props.axisIndex}/${slice_computed.value}?min=${Math.floor(threshold_computed.value.min)}&max=${Math.floor(threshold_computed.value.max)}`;
+    // Backend takes integer min/max (type=int); keep min < max so float-valued images
+    // don't collapse to min=max=0.
+    function integerRange(min: number, max: number) {
+      const lo = Math.floor(Number(min) || 0);
+      let hi = Math.ceil(Number(max) || 0);
+      if (hi <= lo) hi = lo + 1;
+      return [lo, hi];
     }
-    watch(threshold_computed,(nv,ov) => {
-      updateImage();
-    });
-    watch(slice_computed, (nv, ov) => {
-      updateImage();
-    });
-    watch(gradient_computed, (nv, ov) => {
-      updateImage();
-    });
-    watch(base_url_computed, (nv, ov) => {
+    function updateImage() {
+      if (!props.imageMeta || !props.threshold) return;
+      const [min, max] = integerRange(props.threshold.min, props.threshold.max);
+      imageUrl.value = `${props.baseUrl}/${props.imageMeta.filename.replaceAll('/','_')}/${props.gradientIndex}/${props.axisIndex}/${props.sliceIndex}?min=${min}&max=${max}`;
+    }
+    // Single watcher over all URL inputs so a gradient change that also updates the
+    // threshold results in one request, not one per changed prop.
+    watch(() => [props.imageMeta, props.baseUrl, props.gradientIndex, props.axisIndex, props.sliceIndex,
+                 props.threshold?.min, props.threshold?.max], () => {
       updateImage();
     });
     onBeforeMount(async () => {

@@ -63,7 +63,7 @@
                     <template v-else-if="paramType(param.type) === 'component'">
                      <div class="row">
                         <div class="col-12">
-                           <AutoForm :disable="disable || param.disabled " v-model="parameters.val[param.name]" :template="param.components"/>
+                           <AutoForm :root="root" v-on:changed-dir="onChangedDir" :disable="disable || param.disabled || !conditionCheck(parameters.val, param.disable_if)" v-model="parameters.val[param.name]" :template="param.components"/>
                         </div>
                       </div>
                     </template>
@@ -154,11 +154,11 @@ export default defineComponent({
   props: {
     modelValue: {
       type: Object,
-      default: {}
+      default: () => ({})
     },
     template : {
       type: Object,
-      default: {}
+      default: () => ({})
     },
     disable : {
       type: Boolean,

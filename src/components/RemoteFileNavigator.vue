@@ -4,18 +4,20 @@
     <div class="col">
         Current Directory : {{ currentRoot }}
     </div>
+    <div v-if="errorMessage" class="col text-negative">
+        {{ errorMessage }}
+    </div>
     <div>
           <div class="truncate row">
             <draggable
-               :list="files"
+               :list="visibleFiles"
                :group="{ name: 'files', pull: 'clone' , put:false}"
                item-key="path"
             >
               <template #item="{element: file, index}">
                   <div :class="{ 'col-md-6 col-sm-6 col-xs-12' : !singlecolumn, 'col-12': singlecolumn }">
                    <template v-if="file.is_dir">
-                       <div @click="addSelection($event, file)"
-                            @click.ctrl = "addSelection($event,file)"
+                       <div @click.ctrl = "addSelection($event,file)"
                            @click.meta = "addSelection($event,file)"
                             @click.shift = "addSelectionUntil($event,file)"
                             @click.left.exact = "onFileSelected($event,file)"
@@ -72,6 +74,7 @@
 <script lang="ts">
 
 import { defineComponent, onMounted, ref, computed, watchEffect, watch } from 'vue';
+import { useQuasar } from 'quasar';
 import { useClientStore } from 'src/stores/dtiplayground.ts';
 import lodash from 'lodash';
 import draggable from 'vuedraggable';
@@ -116,72 +119,119 @@ export default defineComponent({
   },
   setup (props, ctx) {
     const $c = useClientStore();
+    const $q = useQuasar();
     const files = ref<any[]>([]);
     const currentRoot = ref<string>(props.root);
     const selectedFiles = ref<any[]>([]);
+    const errorMessage = ref<string | null>(null);
     const root_computed = computed(() => props.root);
+    let requestCounter = 0;
+    let pendingRoot: string | null = null;
 
-    async function changeRoot (rootdir) {
-      files.value = [];
+    // normalized extension list ('.nrrd', '.nii.gz', ...) or null for no filtering
+    const normalizedExtensions = computed(() => {
+      if (!props.extensions || props.extensions.length === 0) return null;
+      return props.extensions.map((e: any) => {
+        const ext = String(e).toLowerCase();
+        return ext.startsWith('.') ? ext : '.' + ext;
+      });
+    });
+    const visibleFiles = computed(() => {
+      const exts = normalizedExtensions.value;
+      if (!exts) return files.value;
+      return files.value.filter((f) => f.is_dir || exts.some((ext) => String(f.name).toLowerCase().endsWith(ext)));
+    });
+
+    function isSelectable(file) {
+      if (!file.is_real) return false;
+      return props.directory ? !!file.is_dir : !file.is_dir;
+    }
+
+    async function loadDir (rootdir, emitChange) {
+      const reqId = ++requestCounter;
+      pendingRoot = rootdir;
+      let resp;
+      try {
+        const client = await $c.client;
+        resp = await client.listFiles(rootdir);
+      } catch (e: any) {
+        if (reqId !== requestCounter) return; // stale
+        pendingRoot = null;
+        // keep the previous listing, show the error
+        const detail = e?.response?.data?.msg || e?.response?.data?.detail || e?.message || String(e);
+        errorMessage.value = `Cannot list ${rootdir}: ${detail}`;
+        $q.notify({ type: 'negative', message: errorMessage.value });
+        return;
+      }
+      if (reqId !== requestCounter) return; // a newer request superseded this one
+      pendingRoot = null;
+      errorMessage.value = null;
       selectedFiles.value = [];
-      const client = await $c.client;
       currentRoot.value = rootdir;
-      const resp = await client.listFiles(currentRoot.value);
       files.value = resp.data;
-      ctx.emit('changed-dir', currentRoot.value);
-      ctx.emit('update:root', currentRoot.value);
+      if (emitChange) {
+        ctx.emit('changed-dir', currentRoot.value);
+        ctx.emit('update:root', currentRoot.value);
+      }
+    }
+    function changeRoot (rootdir) {
+      return loadDir(rootdir, true);
     }
     function onFileSelected (ev, file) {
       selectedFiles.value = [];
-      if (!props.directory && file.is_dir) return;
-      if (props.directory && !file.is_dir) return;
-      if (!file.is_real) return;
+      if (!isSelectable(file)) return;
 
       selectedFiles.value.push(file);
     }
     function addSelection(ev, file) {
       if (!props.multiple) return
-      if (!props.directory && file.is_dir) return;
-      if (!file.is_real) return;
-      selectedFiles.value = selectedFiles.value.concat(file);
+      if (!isSelectable(file)) return;
+      // toggle: ctrl/meta-click on a selected entry deselects it
+      if (selectedFiles.value.some((x) => x.path === file.path)) {
+        selectedFiles.value = selectedFiles.value.filter((x) => x.path !== file.path);
+      } else {
+        selectedFiles.value = selectedFiles.value.concat(file);
+      }
     }
     function addSelectionUntil(ev, file) {
       if (!props.multiple) return;
       ev.preventDefault();
-      let flist = []
-      if (selectedFiles.value.length > 0) {
-        const previousIndex = files.value.indexOf(selectedFiles.value[selectedFiles.value.length -1]);
-        const currentIndex = files.value.indexOf(file);
-        let minIdx = Math.min (previousIndex, currentIndex);
-        let maxIdx = Math.max (previousIndex, currentIndex);
-        if (previousIndex < currentIndex) maxIdx = maxIdx + 1;
-        const slice = files.value.slice(minIdx, maxIdx);
-        flist = lodash.uniq(selectedFiles.value.concat(slice));
+      const list = visibleFiles.value;
+      let flist: any[] = [];
+      const previousIndex = selectedFiles.value.length > 0
+        ? list.findIndex((x) => x.path === selectedFiles.value[selectedFiles.value.length - 1].path)
+        : -1;
+      const currentIndex = list.findIndex((x) => x.path === file.path);
+      if (previousIndex >= 0 && currentIndex >= 0) {
+        const minIdx = Math.min(previousIndex, currentIndex);
+        const maxIdx = Math.max(previousIndex, currentIndex) + 1;
+        const slice = list.slice(minIdx, maxIdx);
+        flist = selectedFiles.value.concat(slice);
       } else {
-        flist.push(file);
+        flist = selectedFiles.value.concat(file);
       }
-      if (!props.directory) {
-        flist = flist.filter((x) => !x.is_dir && x.is_real);
-      }
+      flist = lodash.uniqBy(flist.filter(isSelectable), 'path');
       selectedFiles.value = flist;
     }
 
     watch(selectedFiles, (n,o) => {
       ctx.emit('update:modelValue', selectedFiles.value);
-      console.log(`observed files: ${JSON.stringify(selectedFiles.value)}`)
     });
     watch(root_computed, (nv, ov)=> {
-      console.log(nv);
+      // skip when the parent just echoes back the directory we already show
+      // (or are loading), to avoid a duplicate fetch
+      if (nv === currentRoot.value && pendingRoot === null) return;
+      if (nv === pendingRoot) return;
       changeRoot(nv);
     });
-    onMounted(async () => {
-      const client= await $c.client;
-      const resp = await client.listFiles(props.root);
-      files.value = resp.data;
+    onMounted(() => {
+      loadDir(props.root, false);
     });
     return {
       currentRoot,
       files,
+      visibleFiles,
+      errorMessage,
       changeRoot,
       onFileSelected,
       addSelection,

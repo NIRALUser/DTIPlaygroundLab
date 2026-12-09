@@ -3,7 +3,6 @@ import '@kitware/vtk.js/Rendering/Profiles/Geometry';
 import { formatBytesToProperUnit, debounce } from '@kitware/vtk.js/macros';
 import HttpDataAccessHelper from '@kitware/vtk.js/IO/Core/DataAccessHelper/HttpDataAccessHelper';
 import vtkActor from '@kitware/vtk.js/Rendering/Core/Actor';
-import vtkDataArray from '@kitware/vtk.js/Common/Core/DataArray';
 import vtkScalarBarActor from '@kitware/vtk.js/Rendering/Core/ScalarBarActor';
 import vtkColorMaps from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction/ColorMaps';
 import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction';
@@ -54,7 +53,8 @@ export class Geometry {
   preset: string;
   source: any;
   mapper: any;
-  activeArray: [];
+  activeArray: any;
+  loadGeneration = 0; // bumped by load()/clear(); stale async loads compare against it
 
   constructor(container: Element, userparams: any) {
     this.container = container;
@@ -87,10 +87,6 @@ export class Geometry {
     this.fpsElm.classList.add(this.style.fpsMonitor);
     this.lookupTable = vtkColorTransferFunction.newInstance();
   }
-  update() {
-    this.applyPreset();
-    this.renderWindow.render();
-  }
   setBackground(color: []) {
     this.background = color;
     if(this.fullScreenRenderWindow) {
@@ -108,6 +104,28 @@ export class Geometry {
       }
     );
   }
+  // Release the current render window (and its WebGL context) before creating a new one.
+  destroyViewer() {
+    if (!this.fullScreenRenderWindow) return;
+    window.removeEventListener('resize', this.fullScreenRenderWindow.resize);
+    this.renderWindow.getInteractor().unbindEvents();
+    this.fullScreenRenderWindow.delete();
+    this.fullScreenRenderWindow = null;
+    this.renderer = null;
+    this.renderWindow = null;
+    this.actor = null;
+    this.mapper = null;
+    this.source = null;
+    this.activeArray = null;
+    this.pipeline = {};
+    this.colorByOptions = [];
+    this.componentOptionList = [];
+  }
+  clear() {
+    this.loadGeneration += 1;
+    this.destroyViewer();
+    this.emptyContainer();
+  }
   emptyContainer() {
     this.fpsMonitor.setContainer(null);
     while (this.container.firstChild) {
@@ -115,6 +133,7 @@ export class Geometry {
     }
   }
   createViewer() {
+      this.destroyViewer();
       this.fullScreenRenderWindow = vtkFullScreenRenderWindow.newInstance({
         background: this.background,
         rootContainer: this.container,
@@ -196,11 +215,14 @@ export class Geometry {
           ({value: i-1,label: x}));
       } else {
         // componentSelector.style.display = 'none';
+        this.componentOptionList = [];
       }
       this.scalarBarActor.setAxisLabel(colorByArrayName);
       this.scalarBarActor.setVisibility(true);
     } else {
       //componentSelector.style.display = 'none';
+      this.activeArray = null;
+      this.componentOptionList = [];
       this.scalarBarActor.setVisibility(false);
     }
     this.mapper.set({
@@ -217,8 +239,14 @@ export class Geometry {
   updateColorByComponent(comp) {
     if (this.mapper.getLookupTable()) {
       const lut = this.mapper.getLookupTable();
-      if (comp === -1) {
+      if (!this.activeArray) return;
+      if (Number(comp) === -1) {
         lut.setVectorModeToMagnitude();
+        const newDataRange = this.activeArray.getRange(-1);
+        this.dataRange[0] = newDataRange[0];
+        this.dataRange[1] = newDataRange[1];
+        this.lookupTable.setMappingRange(this.dataRange[0], this.dataRange[1]);
+        lut.updateRange();
       } else {
         lut.setVectorModeToComponent();
         lut.setVectorComponent(Number(comp));
@@ -264,7 +292,8 @@ export class Geometry {
       this.actor = vtkActor.newInstance();
       this.scalars = this.source.getPointData().getScalars();
       this.dataRange = [].concat(this.scalars ? this.scalars.getRange() : [0, 1]);
-      this.activeArray = vtkDataArray;
+      this.activeArray = null;
+      this.componentOptionList = [];
       this.applyPreset(this.lutName);
       this.colorByOptions = [{ value: ':', label: 'Solid color' }].concat(
         this.source
@@ -311,54 +340,55 @@ export class Geometry {
   }
   
 
-  loadFile(file: File) {
-      const reader = new FileReader();
-      const self = this;
-      reader.onload = function onLoad(e) {
-        self.createPipeline(file.name, reader.result);
-      };
-      reader.readAsArrayBuffer(file);
+  loadFile(file: File): Promise<any> {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(file);
+      });
   }
 
 
 // ----------------------------------------------------------------------------
 
-  load(options, progressCallback) {
+  // Resolves true when loaded, false if superseded by a newer load()/clear(); rejects on failure.
+  async load(options, progressCallback): Promise<boolean> {
       this.autoInit = false;
+      const generation = ++this.loadGeneration;
+      this.destroyViewer();
       this.emptyContainer();
 
+      let sources: { name: string, fetch: () => Promise<any> }[] = [];
       if (options.files) {
-        this.createViewer();
-        let count = options.files.length;
-        while (count--) {
-          this.loadFile(options.files[count]);
-        }
-        this.updateCamera(this.renderer.getActiveCamera());
+        sources = Array.from(options.files as ArrayLike<File>).map((file: File) => ({
+          name: file.name,
+          fetch: () => this.loadFile(file),
+        }));
       } else if (options.fileURL) {
         const urls = [].concat(options.fileURL);
-
-        this.createViewer();
-        const nbURLs = urls.length;
-        let nbLoadedData = 0;
-
-        /* eslint-disable no-loop-func */
-        let ln = urls.length;
-        while (ln--) {
-          const url = urls[ln];
-          const name = Array.isArray(this.userParams.name)
-            ? this.userParams.name[urls.length]
-            : `Data ${urls.length + 1}`;
-          HttpDataAccessHelper.fetchBinary(url, {
-            progressCallback,
-          }).then((binary) => {
-            nbLoadedData++;
-            // if (nbLoadedData === nbURLs) {
-            //   this.container.removeChild(progressContainer);
-            // }
-            this.createPipeline(name, binary);
-            this.updateCamera(this.renderer.getActiveCamera());
-          });
-        }
+        sources = urls.map((url, idx) => ({
+          name: Array.isArray(this.userParams.name)
+            ? this.userParams.name[idx]
+            : `Data ${idx + 1}`,
+          fetch: () => HttpDataAccessHelper.fetchBinary(url, { progressCallback }),
+        }));
+      } else {
+        return false;
       }
+
+      this.createViewer();
+      try {
+        await Promise.all(sources.map(async ({ name, fetch }) => {
+          const contents = await fetch();
+          if (generation !== this.loadGeneration) return;
+          this.createPipeline(name, contents);
+          this.updateCamera(this.renderer.getActiveCamera());
+        }));
+      } catch (e) {
+        if (generation !== this.loadGeneration) return false;
+        throw e;
+      }
+      return generation === this.loadGeneration;
   }
 }

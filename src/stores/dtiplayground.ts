@@ -15,9 +15,6 @@ export const useClientStore = defineStore('apiClient', {
     },
     getClient(state) {
       return state._client;
-    },
-    getServerURL(state) {
-      return state._client.serverURL;
     }
   }
 });
@@ -51,10 +48,15 @@ export const useInterval = defineStore('timeInterval', {
   },
   actions: {
     addInterval(id: string, fn, interval: number) {
+      // Replacing an interval under the same id must stop the old one, or it polls forever.
+      this.removeInterval(id);
       this._intervals[id] = setInterval(fn, interval);
     },
     removeInterval(id) {
-      clearInterval(this._intervals[id]);
+      if (id in this._intervals) {
+        clearInterval(this._intervals[id]);
+        delete this._intervals[id];
+      }
     }
   }
 });

@@ -5,10 +5,11 @@
       :title="title"
       :rows="table.val.rows"
       :columns="table.val.columns"
-      row-key="name"
+      :row-key="rowKey"
       binary-state-sort
       v-model:selected="selected.val"
-      :pagination="null"
+      :pagination="pagination"
+      hide-bottom
       flat
       :disable="disable"
     >
@@ -17,12 +18,10 @@
           <q-td :disable="disable" :key="col.name" v-for= "col in table.val.columns" :props="props">
             {{ props.row[col.name] }}
             <q-popup-edit :disable="disable" v-model="props.row[col.name]" v-slot="scope" buttons>
-              <q-input :disable="disable" v-model="scope.value" type="number" dense autofocus />
+              <q-input :disable="disable" v-model.number="scope.value" type="number" dense autofocus />
             </q-popup-edit>
           </q-td>
         </q-tr>
-      </template>
-      <template v-slot:bottom>
       </template>
     </q-table>
   </div>
@@ -53,6 +52,12 @@ export default defineComponent({
     const table = reactive<any>({val: null});
     const model_computed = computed(() => props.modelValue);
     const selected = reactive<any>({val: []});
+    // show all rows (no pagination controls)
+    const pagination = { rowsPerPage: 0 };
+    // rows have no unique field (e.g. greedy scale levels), so key by position
+    function rowKey(row) {
+      return table.val ? table.val.rows.indexOf(row) : -1;
+    }
     watch(model_computed, (nv, ov) => {
       table.val = nv;
     });
@@ -66,6 +71,8 @@ export default defineComponent({
     return {
       table,
       selected,
+      pagination,
+      rowKey,
     };
   }
 });

@@ -28,12 +28,14 @@ export function moveArrayElement(arr, from, to) {
 
 // Path 
 
+// Split a POSIX path into [parent, name]. Trailing slashes are ignored, so "/a/b/" -> ["/a", "b"];
+// a top-level entry keeps its name ("/a" -> ["/", "a"]); the root itself gives ["/", ""].
 export function ParentNameFromPath(path: string) {
-    const tmp = path.split('/');
-    const parent = tmp.splice(0,tmp.length-1).join('/');
-    if (parent.trim() ==='') return [ '/', '' ]
-    const name = tmp[tmp.length-1];
-    return [parent, name];
+    const trimmed = (path || '').replace(/\/+$/, '');
+    const idx = trimmed.lastIndexOf('/');
+    if (idx < 0) return [ '/', trimmed ];
+    const parent = idx === 0 ? '/' : trimmed.slice(0, idx);
+    return [parent, trimmed.slice(idx + 1)];
 }
 
 

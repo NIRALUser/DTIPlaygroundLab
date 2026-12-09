@@ -61,7 +61,7 @@
                   <div>
                     <q-tab-panels v-model="tab" animated >
                       <q-tab-panel name="hbuild">
-                        <AutoForm v-if="parameters" :root="root" v-on:changed-dir="onChangedDir" :disable="running" v-model="parameters.execution" :template="template.parameter_groups.execution.parameters" />
+                        <AutoForm v-if="parameters && template" :root="root" v-on:changed-dir="onChangedDir" :disable="running" v-model="parameters.execution" :template="template.parameter_groups.execution.parameters" />
                         <HBuild :disable="running" v-model="hbuild"  :root="root" v-on:changed-dir="onChangedDir"/>
                         <q-item dense>
                           <q-item-section>
@@ -75,15 +75,15 @@
                         </q-item>
                       </q-tab-panel>
                       <q-tab-panel name="affineatlas">
-                          <AutoForm :root="root" v-on:changed-dir="onChangedDir" :disable="running" v-model="parameters.affine_atlas" :template="template.parameter_groups.affine_atlas.parameters"/>
+                          <AutoForm v-if="parameters && template" :root="root" v-on:changed-dir="onChangedDir" :disable="running" v-model="parameters.affine_atlas" :template="template.parameter_groups.affine_atlas.parameters"/>
                       </q-tab-panel>
                       <q-tab-panel name="diffeomorphicatlas">
                          
-                          <AutoForm :disable="running" v-model="parameters.diffeomorphic_atlas" :template="template.parameter_groups.diffeomorphic_atlas.parameters" />
+                          <AutoForm v-if="parameters && template" :disable="running" v-model="parameters.diffeomorphic_atlas" :template="template.parameter_groups.diffeomorphic_atlas.parameters" />
                           <EditableTable title="Greedy Parameters" :disable="running" v-model = "greedy" />
                       </q-tab-panel>
                       <q-tab-panel name="finalresample">
-                          <AutoForm :root="root" v-on:changed-dir="onChangedDir" :disable="running" v-model="parameters.final_resample" :template="template.parameter_groups.final_resample.parameters" />
+                          <AutoForm v-if="parameters && template" :root="root" v-on:changed-dir="onChangedDir" :disable="running" v-model="parameters.final_resample" :template="template.parameter_groups.final_resample.parameters" />
                       </q-tab-panel>
 <!--                       <q-tab-panel name="settings">
                           <AutoForm :root="root" v-on:changed-dir="onChangedDir" :disable="running" v-model="parameters.execution" :template="template.parameter_groups.execution.parameters" />
@@ -161,9 +161,15 @@ export default defineComponent({
     const localFile = ref<any>(null);
     const currentLoadingType = ref<string>(null);
 
-    async function loadRemoteTemplates() {
+    // Returns false (and notifies) when the application template could not be loaded.
+    function loadRemoteTemplates(): boolean {
+      if (!app.value || !app.value.tables) {
+        $q.notify({message: 'Atlas builder application data could not be loaded from the server', timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
+        return false;
+      }
       template.value = app.value; 
       template_greedy.value = app.value.tables.greedy;
+      return true;
     }
     function loadDefaultParameters() {
       let res = {};
@@ -249,9 +255,14 @@ export default defineComponent({
       await reader.readAsText(file);
     }
     async function newBuild(ev) {
+      const previousApp = app.value;
       app.value = null;
       await $r.initialize();
-      await loadRemoteTemplates();
+      if (!loadRemoteTemplates()) {
+        // keep the current build usable instead of leaving the page without a template
+        app.value = previousApp;
+        return;
+      }
       loadDefaultParameters();
       hbuild.value = [];
     }
@@ -307,14 +318,10 @@ export default defineComponent({
     });
     onMounted(async () => {
       await $r.initialize();
-      if (!parameters.value) {
-        await loadRemoteTemplates();
-        loadDefaultParameters();
-      } else {
-        await loadRemoteTemplates();
-      }
-      if (!greedy.value) {
-        loadDefaultParameters();
+      if (loadRemoteTemplates()) {
+        if (!parameters.value || !greedy.value) {
+          loadDefaultParameters();
+        }
       }
       $g.setApplicationName('Atlas');
       root.value = $g.applicationInfo.home_dir;

@@ -8,7 +8,7 @@
         Are you sure?
       </q-card-section>
       <q-card-actions align="right" class="text-primary">
-        <q-btn flat label="Cancel" v-close-popup />
+        <q-btn flat label="Cancel" @click="closeModal(false)" />
         <q-btn flat label="OK" @click="closeModal(true)" />
       </q-card-actions>
     </q-card>
@@ -29,6 +29,7 @@ export default defineComponent({
     },
   },
   components: { RemoteFileNavigator  },
+  emits: ['update:modelValue'],
   setup (props, ctx) {
     const isOpen = ref(false);
     const text = ref<string>();
@@ -45,7 +46,6 @@ export default defineComponent({
     }
     return {
       isOpen,
-      confirm,
       closeModal,
       openModal,
     };

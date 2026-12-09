@@ -1,5 +1,5 @@
 <template>
-  <div class="q-pa-auto truncate" v-if="modelValue">
+  <div class="q-pa-auto truncate" v-if="modelValue && modelValue.files">
     <div class="bg-secondary text-white text-h6 text-center" v-if="modelValue.files.length > 0">Files in {{ modelValue.label }}</div>
     <q-separator/>
     <q-list dense separator>

@@ -201,13 +201,19 @@ export default defineComponent({
       }
       const pageIndex = Math.floor(slices.value.g / pagination.value.rowsPerPage + 1);
       pagination.value.page = pageIndex;
-      gradTable.value.setPagination(pagination.value);
+      gradTable.value?.setPagination(pagination.value);
     }
     watch(selectedFile, async (nv, ov) => {
       // console.log(nv);
       if(nv) {
         inProgress.value = true;
         const res = await $r.loadImageAsCache(nv);
+        if (res === null) return; // superseded by a newer load, which owns the state
+        if (!res) {
+          inProgress.value = false;
+          $q.notify({message: `Failed to load ${nv}`, timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
+          return;
+        }
         // console.log(res);
         imageMeta.value = res.data;
         // console.log(imageMeta.value);
@@ -229,7 +235,23 @@ export default defineComponent({
 
     onBeforeMount(async () => {
     });
+    // The backend DWI cache is shared with the Volume Selector: when coming back to this
+    // page with an image already shown, reload it so the cache matches what is displayed.
+    async function reloadCache() {
+      const file = selectedFile.value;
+      if (!file || !imageMeta.value) return;
+      inProgress.value = true;
+      const res = await $r.loadImageAsCache(file);
+      if (res === null) return;
+      inProgress.value = false;
+      if (!res) {
+        $q.notify({message: `Failed to reload ${file}`, timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
+        return;
+      }
+      if (selectedFile.value === file) imageMeta.value = res.data;
+    }
     onMounted(async () => {
+      reloadCache();
       const client = await $c.client;
       baseurl.value = await client.serverURL;
       // console.log(baseurl.value);

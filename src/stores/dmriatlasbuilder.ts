@@ -33,6 +33,7 @@ export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
       this.isFailed = false;
       this.isSuccessful = false;
       this.resetLog();
+      this.status = {};
       this.executionId =  getUUID();
 
       // data;
@@ -63,71 +64,115 @@ export const useDMRIAtlas = defineStore('remoteDMRIAtlas', {
         else this.progressMessage = {message: 'Connection Error', timeout: 1000, color : 'red', actions: [{icon: 'close'}]};
       }       
     },
-    async  attachLogfile() {
+    async  attachLogfile(outputDir: string) {
       const $i = useInterval();
       const $c = useClientStore();
       const client = await $c.client;
-      $i.addInterval(this.executionId, async () => {
-          await client.getTextFileContent(`${this.logFilePath}`, this.lastLogLine).then((r) => {
-            const { data } = r;
-            this.logText = this.logText + data.join('')
+      // Capture the run's identity so a late tick can't write into (or be removed by) a later run.
+      const executionId = this.executionId;
+      const logFilePath = this.logFilePath;
+      let busy = false;
+      $i.addInterval(executionId, async () => {
+        if (busy) return; // previous tick still running: skip, otherwise log lines get duplicated
+        busy = true;
+        try {
+          try {
+            const { data } = await client.getTextFileContent(logFilePath, this.lastLogLine);
+            if (this.executionId !== executionId) return;
+            this.logText = this.logText + data.join('');
             this.lastLogLine = this.lastLogLine + data.length;
-          });
-          await client.getTextWholeFile(`${this.outputDir}/status.json`).then((r) => {
-            const { data } = r;
+          } catch (e) {
+            // log file may not exist yet
+          }
+          try {
+            const { data } = await client.getTextWholeFile(`${outputDir}/status.json`);
+            if (this.executionId !== executionId) return;
             this.status = JSON.parse(data);
-          });
-        },5000);
+          } catch (e) {
+            // status file may not exist yet
+          }
+        } finally {
+          busy = false;
+        }
+      }, 5000);
+      return executionId;
     },
-    async  detachLogfile() {
+    async  detachLogfile(executionId: string = this.executionId) {
       const $i = useInterval();
-      $i.removeInterval(this.executionId);
+      $i.removeInterval(executionId);
     },
-    async generateProjectDirectory(payload) {
+    // Returns true on success; on failure sets progressMessage and returns false.
+    async generateProjectDirectory(payload): Promise<boolean> {
       try {
         const $c = useClientStore();
         const $n = useGlobalNotification();
         const client = await $c.client;
         const data = await client.DMRIAtlasbuilder_generateOutputDirectory(payload);
         this.progressMessage = {message: 'Parameter generated successfully', timeout: 1000, color : 'green'};
+        return true;
       } catch (e) {
         if (e.response !== undefined ) this.progressMessage = {message: e.response.data.msg, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};
         else this.progressMessage = {message: 'Connection Error', timeout: 1000, color : 'red', actions: [{icon: 'close'}]};
+        return false;
       } 
     },
     async executeDMRIAtlasBuilder(payload) {
-      this.logFilePath = `${payload.output_dir}/log.txt`;
-      this.outputDir = payload.output_dir;
       const $c = useClientStore();
       const $n = useGlobalNotification();
       const client = await $c.client;
       this.reset();
+      this.logFilePath = `${payload.output_dir}/log.txt`;
+      this.outputDir = payload.output_dir;
+      const executionId = this.executionId;
+      this.inProgress = true;
+      const generated = await this.generateProjectDirectory(payload);
+      if (!generated) {
+        // generateProjectDirectory() already set the failure message
+        this.inProgress = false;
+        this.isFailed = true;
+        return false;
+      }
       try {
-        await this.generateProjectDirectory(payload);
         const exc_payload = {
           output_dir : payload.output_dir
         };
-        this.attachLogfile();
-        this.inProgress = true;
+        this.attachLogfile(payload.output_dir);
         const data = await client.DMRIAtlasbuilder_execute(exc_payload);
         this.isSuccessful = true;
         this.progressMessage = { message: 'DTI Atlas building has been fnished', timeout:20000, color:'green', actions:[{icon:'close'}]};
+        return true;
       } catch (e) {
         this.isSuccessful = false;
         this.isFailed = true;
         if (e.response !== undefined ) this.progressMessage = {message: e.response.data.msg, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};
         else this.progressMessage = {message: 'Connection Error', timeout: 1000, color : 'red', actions: [{icon: 'close'}]};
+        return false;
       } finally {
         this.inProgress = false
         setTimeout(() => {
-          this.detachLogfile();
+          this.detachLogfile(executionId);
         },10000);
       }      
     },
     async cancel() {
+      // status comes from the 5s status.json poll; only trust a pid reported as running for this run.
+      const st: any = this.status || {};
+      const pid = st.status === 'running' ? st.pid : undefined;
+      if (pid === undefined || pid === null) {
+        this.progressMessage = {message: 'Process ID not known yet, please try again in a few seconds', timeout: 5000, color : 'orange', actions: [{icon: 'close'}]};
+        return false;
+      }
+      try {
         const $c = useClientStore();
         const client = await $c.client;
-        await client.KillByPID(this.status.pid);
+        await client.KillByPID(pid);
+        return true;
+      } catch (e) {
+        console.log(e);
+        if (e.response !== undefined ) this.progressMessage = {message: e.response.data.msg, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};
+        else this.progressMessage = {message: 'Connection Error', timeout: 1000, color : 'red', actions: [{icon: 'close'}]};
+        return false;
+      }
     }
   }
 });

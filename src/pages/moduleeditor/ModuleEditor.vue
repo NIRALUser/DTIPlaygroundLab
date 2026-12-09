@@ -75,7 +75,7 @@
                                                 <div  class="col-12 markdown-body">
                                                       <q-scroll-area class="editor-single">
                                                         <div>
-                                                         <VueShowdown :markdown="currentCode" flavor="github"/>
+                                                         <VueShowdown :markdown="currentCode" flavor="github" :extensions="showdownSanitizeExtensions"/>
                                                        </div>
                                                      </q-scroll-area>
                                                 </div>
@@ -103,6 +103,7 @@ import { useModuleEditor } from 'src/stores/moduleeditor';
 import CodeEditor  from 'src/components/CodeEditor.vue';
 import RemoteFileNavigator from 'src/components/RemoteFileNavigator.vue';
 import "github-markdown-css";
+import { showdownSanitizeExtensions } from 'src/utils/sanitize';
 
 export default defineComponent({
   components: { 
@@ -188,6 +189,7 @@ export default defineComponent({
     onUnmounted(() => {
     });
     return {
+      showdownSanitizeExtensions,
       tab,
       dumpParams,
       onChangedDir,

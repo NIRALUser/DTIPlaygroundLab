@@ -35,7 +35,7 @@ export default class Client {
       console.log('Response', response);
       return response;
     }, function(error) {
-      console.log("Error!",error.response.data);
+      console.log('Error!', error.response ? error.response.data : error.message);
       return Promise.reject(error);
     });
   }

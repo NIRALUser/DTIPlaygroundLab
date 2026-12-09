@@ -5,6 +5,11 @@ import { Geometry } from 'src/components/geometry';
 import vtkURLExtract from '@kitware/vtk.js/Common/Core/URLExtract';
 
 
+// loadImageAsCache request bookkeeping (see the action below).
+let cacheQueue: Promise<unknown> = Promise.resolve();
+let cacheRequestId = 0;
+let cachePending = 0;
+
 export const useDMRIVolumeSelector_DWIVolumeSelector = defineStore('DWIVolumeSelector', {
   state: () => ({
     app: null,
@@ -44,17 +49,29 @@ export const useDMRIVolumeSelector_DWIVolumeSelector = defineStore('DWIVolumeSel
         console.log(e);
       } 
     },
+    // The backend keeps a single DWI cache (filecache['dwi']), so requests are serialised
+    // (they reach the backend in order) and superseded ones are skipped.
+    // Returns the response, null if superseded by a newer call, or undefined on failure.
     async loadImageAsCache(filename) {
-      try {
-        this.loading = true;
+      const requestId = ++cacheRequestId;
+      cachePending += 1;
+      this.loading = true;
+      const task = cacheQueue.then(async () => {
+        if (requestId !== cacheRequestId) return null;
         const $c = useClientStore();
         const client = await $c.client;
-        const res = await client.loadImageAsCache(filename);
-        return res;
+        return client.loadImageAsCache(filename);
+      });
+      cacheQueue = task.catch(() => undefined);
+      try {
+        const res = await task;
+        return requestId === cacheRequestId ? res : null;
       } catch (e) {
         console.log(e);
+        return requestId === cacheRequestId ? undefined : null;
       } finally {
-        this.loading=false;
+        cachePending -= 1;
+        if (cachePending === 0) this.loading = false;
       }
     },
     reset() {

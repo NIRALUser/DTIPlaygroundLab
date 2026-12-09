@@ -1,6 +1,6 @@
 <template>
   <div>
-    <q-table :rows="dict.rows" :title="title" row-key="key" row-class="row" :editable="true" @row-save="saveRow"
+    <q-table :rows="rows" :title="title" row-key="key" row-class="row" :editable="true" @row-save="saveRow"
       :columns="columns" :pagination="initialPagination" :hide-bottom="true">
       <template v-slot:body-cell="props">
         <q-td :props="props">
@@ -8,7 +8,7 @@
           <div v-if="props.col.name === 'key'">
             {{ props.row[props.col.name] }}
           </div>
-          <q-input v-else v-model="props.row[props.col.name]" @input="val => updateRow(props, val)"
+          <q-input v-else v-model="props.row[props.col.name]" :disable="disable"
             input-class="text-right" type="text" dense borderless />
         </q-td>
       </template>
@@ -17,7 +17,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, reactive, ref, watch } from 'vue';
+import { defineComponent, ref, watch } from 'vue';
+import lodash from 'lodash';
 
 export default defineComponent({
   props: {
@@ -29,7 +30,12 @@ export default defineComponent({
       type: String,
       default: 'Dictionary',
     },
+    disable: {
+      type: Boolean,
+      default: false,
+    },
   },
+  emits: ['update:modelValue'],
   setup(props, { emit }) {
     const columns = [
       {
@@ -47,51 +53,51 @@ export default defineComponent({
     const initialPagination = {
       rowsPerPage: 0
     }
-    const dict = reactive<any>({ rows: [] });
+    const rows = ref<any[]>([]);
 
-    // Initialize rows with the modelValue provided as props
-    if (props.modelValue) {
-      for (const [key, value] of Object.entries(props.modelValue)) {
-        dict.rows.push({ key: key, value: value });
-      }
+    function buildRows(obj) {
+      rows.value = Object.entries(obj || {}).map(([key, value]) => ({ key, value }));
     }
 
-    function addRow() {
-      dict.rows.value.push({ key: '', value: '' });
-    }
-
-    watch(dict, (nv, ov) => {
-      saveRow(nv);
-    });
-
-
-    function saveRow(row) {
-      // Handle saving edited row
-      // You may emit an event here to update the modelValue prop
-      emit('update:modelValue', dict.rows.reduce((acc, curr) => {
+    function rowsToObject() {
+      return rows.value.reduce((acc, curr) => {
         acc[curr.key] = curr.value;
         return acc;
-      }, {}));
-    }
-    function updateRow(props, val) {
-      // Find the index of the row in the rows array
-      const index = rows.value.findIndex(row => row.key === props.row.key);
-      if (index !== -1) {
-        // Update the value of the row at the found index
-        dict.rows.value[index].value = val;
-      }
-      // Manually trigger the update method on the row
-      saveRow(props.row);
+      }, {});
     }
 
+    // Initialize rows with the modelValue provided as props
+    buildRows(props.modelValue);
+
+    function addRow() {
+      rows.value.push({ key: '', value: '' });
+    }
+
+    function saveRow() {
+      emit('update:modelValue', rowsToObject());
+    }
+
+    // Local edits -> parent. Skip when rows already match the model
+    // (e.g. right after a rebuild from an external change).
+    watch(rows, () => {
+      if (lodash.isEqual(rowsToObject(), props.modelValue || {})) return;
+      saveRow();
+    }, { deep: true });
+
+    // External model changes -> rows. Skip when the incoming value equals the
+    // current rows (i.e. it is the echo of our own emit), so typing is not
+    // interrupted by a rebuild.
+    watch(() => props.modelValue, (nv) => {
+      if (lodash.isEqual(nv || {}, rowsToObject())) return;
+      buildRows(nv);
+    }, { deep: true });
 
     return {
-      dict,
+      rows,
       columns,
       initialPagination,
       addRow,
       saveRow,
-      updateRow,
     };
   },
 });

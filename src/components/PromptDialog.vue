@@ -29,12 +29,15 @@ export default defineComponent({
     },
   },
   components: { RemoteFileNavigator  },
+  emits: ['update:modelValue', 'submit'],
   setup (props, ctx) {
     const isOpen = ref(false);
     const text = ref<string>();
     function closeModal(save) {
       if (save) {
         ctx.emit('update:modelValue', text.value);
+        // fired on every OK, even if the text equals the current model value
+        ctx.emit('submit', text.value);
       }
       isOpen.value = false;
     }

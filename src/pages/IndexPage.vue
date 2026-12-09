@@ -10,7 +10,7 @@
         </q-item>
       </div>
     </div>
-  </q-page>>
+  </q-page>
 </template>
 
 <script lang="ts">
@@ -42,7 +42,7 @@ const linksList = [
     title: 'DMRI Volume Selector',
     caption: 'DMRI Volume Selector',
     icon: 'image',
-    link: '/dmrivolumeselectorr'
+    link: '/dmrivolumeselector'
   },
   {
     title: 'DMRI Fiber Profile',

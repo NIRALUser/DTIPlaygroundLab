@@ -13,10 +13,11 @@ export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
     url: null,
     localFile: null,
     background: [0,0,0],
-    colorBy : 'Solid color',
-    representation: 'Surface',
+    // Defaults are option *values* (see Geometry) matching a freshly created actor.
+    colorBy : ':', // Solid color
+    representation: '1:2:0', // Surface
     colorPreset: 'erdc_rainbow_bright',
-    component: 'Magnitude',
+    component: -1, // Magnitude
     opacity: 100,
     geometry: null,
     userParams : vtkURLExtract.extractURLParameters(),
@@ -37,26 +38,31 @@ export const useDMRIViewer_TractViewer= defineStore('DMRIViewer', {
     async loadFromFile() {
       this.userParams.files = this.localFile;
       this.userParams.fileURL = null;
-      await this.geometry.load(this.userParams, null);
+      return this.geometry.load(this.userParams, null);
     },
     async loadFromUrl(progress_callback) {
       this.userParams.files= null;
       this.userParams.fileURL = [this.url];
-      await this.geometry.load(this.userParams, progress_callback);
+      return this.geometry.load(this.userParams, progress_callback);
     },
     reset() {
       this.url= null;
       this.localFile= null;
       this.background=[0,0,0];
-      this.colorBy ='Solid color';
-      this.representation= 'Surface';
+      this.colorBy =':';
+      this.representation= '1:2:0';
       this.colorPreset= 'erdc_rainbow_bright';
-      this.component= 'Magnitude';
+      this.component= -1;
       this.opacity =100;
       this.userParams = vtkURLExtract.extractURLParameters();
     }
   }
 });
+
+// loadImageAsCache request bookkeeping (see the action below).
+let cacheQueue: Promise<unknown> = Promise.resolve();
+let cacheRequestId = 0;
+let cachePending = 0;
 
 export const useDMRIViewer_DWIViewer = defineStore('DWIViewerStore', {
   state: () => ({
@@ -98,17 +104,29 @@ export const useDMRIViewer_DWIViewer = defineStore('DWIViewerStore', {
         console.log(e);
       } 
     },
+    // The backend keeps a single DWI cache (filecache['dwi']), so requests are serialised
+    // (they reach the backend in order) and superseded ones are skipped.
+    // Returns the response, null if superseded by a newer call, or undefined on failure.
     async loadImageAsCache(filename) {
-      try {
-        this.loading = true;
+      const requestId = ++cacheRequestId;
+      cachePending += 1;
+      this.loading = true;
+      const task = cacheQueue.then(async () => {
+        if (requestId !== cacheRequestId) return null;
         const $c = useClientStore();
         const client = await $c.client;
-        const res = await client.loadImageAsCache(filename);
-        return res;
+        return client.loadImageAsCache(filename);
+      });
+      cacheQueue = task.catch(() => undefined);
+      try {
+        const res = await task;
+        return requestId === cacheRequestId ? res : null;
       } catch (e) {
         console.log(e);
+        return requestId === cacheRequestId ? undefined : null;
       } finally {
-        this.loading=false;
+        cachePending -= 1;
+        if (cachePending === 0) this.loading = false;
       }
     },
     reset() {

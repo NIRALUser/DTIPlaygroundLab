@@ -34,7 +34,7 @@
         </template>      
       </div>
       <div class="q-pa-auto col-sm-7 col-xs-12 root-container">
-        <q-linear-progress v-if="progress > 0" :value="progress" class="q-mt-md" />
+        <q-linear-progress v-if="progress > 0" :value="progress / 100" class="q-mt-md" />
         <div ref="content" class="vtk-content"> </div>
       </div>
     </div>
@@ -95,28 +95,56 @@ export default defineComponent({
           progress.value = 0;
         }
     }
+    // Reset the controls to match a freshly created actor (see Geometry.createPipeline).
+    // Their watchers are no-ops while no actor exists.
+    function resetControls() {
+      colorBy.value = ':';
+      representation.value = '1:2:0';
+      component.value = -1;
+      opacity.value = 100;
+      colorPreset.value = geometry.value.lutName;
+    }
+    function hasActor() {
+      return !!geometry.value?.actor;
+    }
     async function clear(ev) {
       localFile.value = null;
       url.value = null;
-      await geometry.value.emptyContainer();
+      progress.value = 0;
+      geometry.value.clear();
+      resetControls();
+    }
+    async function runLoad(loader: () => Promise<boolean>) {
+      progress.value = 0;
+      geometry.value.setBackground(background.value);
+      const loading = loader();
+      resetControls();
+      try {
+        if (await loading === false) return; // superseded by a newer load
+      } catch (e) {
+        console.log(e);
+        $q.notify({message: 'Failed to load tract file', timeout: 20000, color : 'red', actions: [{icon: 'close'}]});
+      }
+      progress.value = 0;
     }
     async function loadFromFile() {
       if (!localFile.value) return;
-      geometry.value.setBackground(background.value);
-      $r.loadFromFile();
+      await runLoad(() => $r.loadFromFile());
     }
     async function loadFromUrl(ev) {
       if (!url.value) return;
-      geometry.value.setBackground(background.value);
-      $r.loadFromUrl(progressCallback);
+      await runLoad(() => $r.loadFromUrl(progressCallback));
     }
     watch(localFile, (nv, ov) => {
       loadFromFile();
     });
     watch(colorBy, (nv, ov) => {
+      if (!hasActor()) return;
       geometry.value.updateColorBy(nv);
+      component.value = -1; // updateColorBy starts multi-component arrays on Magnitude
     });
     watch(component, (nv, ov) => {
+      if (!hasActor()) return;
       geometry.value.updateColorByComponent(nv);
     });
     watch(background, (nv, ov) => {
@@ -124,12 +152,15 @@ export default defineComponent({
       geometry.value.setBackground(nv);
     });
     watch(representation, (nv, ov) => {
+      if (!hasActor()) return;
       geometry.value.updateRepresentation(nv);
     });
     watch(colorPreset, (nv, ov)=> {
+      if (!hasActor()) return;
       geometry.value.applyPreset(nv);
     });
     watch(opacity, (nv, ov) => {
+      if (!hasActor()) return;
       geometry.value.updateOpacity(nv);
     });
     onBeforeMount(async () => {
@@ -145,6 +176,8 @@ export default defineComponent({
       }
     });
     onUnmounted(() => {
+      // The Geometry (and its render window) lives in the store and is re-attached on the
+      // next mount, so it is intentionally not destroyed here.
     });
     return {
       backgroundOptions,

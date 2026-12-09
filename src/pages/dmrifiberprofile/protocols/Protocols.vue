@@ -148,14 +148,14 @@
                           <q-item class="q-pa-auto col-12">
                             <q-item-section>
                                 <q-item-label overline>{{ pipeline[currentIndex].name }}</q-item-label>
-                                <q-item-label caption>{{ pipeline[currentIndex].template.description }}</q-item-label>
+                                <q-item-label caption>{{ pipeline[currentIndex].template?.description }}</q-item-label>
                             </q-item-section>
                           </q-item>
                           <q-separator/>
                           <q-item-label overline>Protocol</q-item-label>
-                          <AutoForm :root="root" v-on:changed-dir="onChangedDir" :disable="disable" :key = "`${pipeline[currentIndex].id}-protocol`" v-model="pipeline[currentIndex].value.protocol" :template="pipeline[currentIndex].template.protocol" v-on:changed-param="onChanged"/>
+                          <AutoForm :root="root" v-on:changed-dir="onChangedDir" :disable="disable" :key = "`${pipeline[currentIndex].id}-protocol`" v-model="pipeline[currentIndex].value.protocol" :template="pipeline[currentIndex].template?.protocol" v-on:changed-param="onChanged"/>
                           <q-item-section><q-item-label overline>Execution option</q-item-label></q-item-section>
-                          <AutoForm :root="root" v-on:changed-dir="onChangedDir"  :disable="disable" :key = "`${pipeline[currentIndex].id}-options`" v-model="pipeline[currentIndex].value.options" :template="pipeline[currentIndex].template.options"  v-on:changed-param="onChanged"/>
+                          <AutoForm :root="root" v-on:changed-dir="onChangedDir"  :disable="disable" :key = "`${pipeline[currentIndex].id}-options`" v-model="pipeline[currentIndex].value.options" :template="pipeline[currentIndex].template?.options"  v-on:changed-param="onChanged"/>
                       </q-list>
                   </div>
                 </template>
@@ -166,7 +166,7 @@
 
 <script lang="ts">
 
-import { defineComponent, onMounted, watch, watchEffect, ref, reactive} from 'vue';
+import { defineComponent, onMounted, watch, watchEffect, ref, reactive, toRaw} from 'vue';
 import { storeToRefs } from 'pinia';
 import lodash from 'lodash';
 import { download, getUUID, moveArrayElement } from 'src/utils';
@@ -227,9 +227,22 @@ export default defineComponent({
       if (!file) return;
       const reader = new FileReader();
       reader.addEventListener('load', async (ev) => {
-        const data = JSON.parse(ev.target.result);
-        await $r.setProtocols(data);
         localFile.value = null;
+        let data;
+        try {
+          data = JSON.parse(ev.target.result);
+        } catch (e) {
+          progressMessage.value = {message: `Could not parse protocol file ${file.name}: ${e.message}`, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};
+          return;
+        }
+        if (!data || typeof data !== 'object' || !Array.isArray(data.pipeline) || !data.io || typeof data.io !== 'object') {
+          progressMessage.value = {message: `${file.name} is not a protocol file (expected "io" and "pipeline")`, timeout: 20000, color : 'red', actions: [{icon: 'close'}]};
+          return;
+        }
+        await $r.setProtocols(data);
+        currentIndex.value = 0;
+        // let the parent page re-cache pipeline/io so a later remount doesn't restore the old ones
+        onChanged();
       });
       await reader.readAsText(file);
     }
@@ -302,8 +315,15 @@ export default defineComponent({
     async function onPipelineChanged(ev) {
       if(ev.added) {
         const elm= ev.added.element;
-        const idx = ev.added.newIndex;
         const data = await $r.getTemplate(elm.name);
+        // the list may have changed during the await: find the dropped placeholder by identity
+        const idx = pipeline.value.findIndex((x) => toRaw(x) === toRaw(elm));
+        if (!data) {
+          // template failed to load (getTemplate already reported it): drop the raw cloned element
+          if (idx >= 0) pipeline.value.splice(idx, 1);
+          return;
+        }
+        if (idx < 0) return;
         template.value = data;
         const protocol = $r.getDefaultValues(template.value.protocol);
         const options = $r.getDefaultValues(template.value.options);
@@ -319,6 +339,7 @@ export default defineComponent({
     async function onDoubleClick(name) {
         if (props.disable) return;
         const data = await $r.getTemplate(name);
+        if (!data) return; // getTemplate already reported the error
         template.value = data;
         const protocol = $r.getDefaultValues(template.value.protocol);
         const options = $r.getDefaultValues(template.value.options);

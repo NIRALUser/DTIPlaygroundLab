@@ -21,7 +21,7 @@
             <div class="q-pa-auto row text-left markdown-body">
               <q-card flat>
                 <q-card-section class="text-sm">
-                 <VueShowdown :markdown="readme" flavor="github"/>
+                 <VueShowdown :markdown="readme" flavor="github" :extensions="showdownSanitizeExtensions"/>
                </q-card-section>
              </q-card>
             </div>
@@ -36,6 +36,7 @@
 import { defineComponent, onMounted , ref } from 'vue';
 import { useClientStore, useGlobalVariables } from 'src/stores/dtiplayground';
 import "github-markdown-css";
+import { showdownSanitizeExtensions } from 'src/utils/sanitize';
 
 export default defineComponent({
   setup (props, ctx) {
@@ -53,6 +54,7 @@ export default defineComponent({
       $g.setApplicationName(null);
     });
     return {
+      showdownSanitizeExtensions,
       readme,
       tab
     }

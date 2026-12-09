@@ -120,9 +120,13 @@ export default defineComponent({
     }
     
     function goUpperDir(ev) {
-      const [ newdir, name ] = ParentNameFromPath(props.root);
+      // use the directory actually shown by the navigator (falls back to the prop)
+      const current = fileNavigator.value?.currentRoot || props.root;
+      const [ newdir, name ] = ParentNameFromPath(current);
+      // changeRoot emits 'changed-dir' (handled by onChangedDir) once the listing
+      // succeeds; emitting here as well would make the parent write the root back
+      // and trigger a second fetch of the same directory.
       fileNavigator.value.changeRoot(newdir);
-      onChangedDir(newdir);
     }
     function onSelectFavorite(file) {
       if (file.is_dir) {

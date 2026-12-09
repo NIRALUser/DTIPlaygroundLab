@@ -1,6 +1,6 @@
 <template>
   <div class="q-pa-md">
-    <PromptDialog ref="promptDialog" v-model="newname"/>
+    <PromptDialog ref="promptDialog" v-model="newname" @submit="onRename"/>
     <ConfirmDialog ref="confirmDialogDelete" v-model="confirmed"/>
     <RemoteFileSelectDialog ref="fileDialog" multiple :root="root" v-model="selectedFiles" v-on:changed-dir="onChangedDir"/>
     <div class="row">
@@ -169,11 +169,16 @@ export default defineComponent({
         node.expanded = true;    
       } 
     }
+    // nodes the pending rename / delete dialogs act on
+    let renameTarget: any = null;
+    let deleteTarget: any = null;
     function onEditNode(node) {
       currentNode.value = node;
+      renameTarget = node;
       promptDialog.value.openModal(node.label);
     }
     function onDeleteNode(node) {
+      deleteTarget = node;
       confirmed.value = false;
       confirmDialogDelete.value.openModal();
     }
@@ -187,15 +192,21 @@ export default defineComponent({
     });
     watch(confirmed, (nv, ov) => {
       if(nv) {
-        deleteNode(currentNode.value);
+        deleteNode(deleteTarget || currentNode.value);
+        deleteTarget = null;
       } else {
       }
     });
     function deleteNode(node) {
-      console.log(confirmed.value);
-      if (!node.parent_id) return;
+      if (!node || !node.parent_id) return;
       const parent_node = dataQTree.value.getNodeByKey(node.parent_id);
-      parent_node.children = parent_node.children.filter((x) => x !== node)      
+      if (!parent_node) return;
+      // clear the selection if the deleted subtree contains the current node
+      const current = currentNode.value;
+      if (current && flattenQtree(node).some((x) => x.id === current.id)) {
+        currentNode.value = null;
+      }
+      parent_node.children = parent_node.children.filter((x) => x.id !== node.id)
     }
     function newTree(ev) {
       nodes.val[0] =    {
@@ -233,23 +244,34 @@ export default defineComponent({
       if (!localFile.value) return;
       openTreeFile(nv[0]);
     });
-    watch(newname, (nv, ov) => {
-      if (nv !== ov) {
-        if (isUniqueLabel(nodes.val[0],nv)) {
-          currentNode.value.label = nv;
-          $q.notify({
-            message : 'Name changed',
-            color: 'green'
-          })
-        } else {
-          $q.notify({
-            message : 'Not unique label',
-            color: 'red'
-          })
-        }        
+    // PromptDialog emits 'submit' on every OK, so the same name entered twice is handled too.
+    function onRename(nv) {
+      const node = renameTarget || currentNode.value;
+      renameTarget = null;
+      if (!node || nv == null) return;
+      if (nv === node.label) return; // unchanged: nothing to do
+      if (String(nv).trim() === '') {
+        $q.notify({
+          message : 'Label cannot be empty',
+          color: 'red'
+        })
+        return;
       }
-    });
+      if (isUniqueLabel(nodes.val[0],nv)) {
+        node.label = nv;
+        $q.notify({
+          message : 'Name changed',
+          color: 'green'
+        })
+      } else {
+        $q.notify({
+          message : 'Not unique label',
+          color: 'red'
+        })
+      }
+    }
     watch(selectedFiles, (nv, ov) => {
+      if (!currentNode.value) return;
       if (currentNode.value.files == null) currentNode.value.files = [];
       currentNode.value.files.push(...nv.map((x) => x.path));
       currentNode.value.files = lodash.uniq(currentNode.value.files);
@@ -284,6 +306,7 @@ export default defineComponent({
       promptDialog,
       confirmDialogDelete,
       onEditNode,
+      onRename,
       onDeleteNode,
       onAddNode,
       onAddFiles,

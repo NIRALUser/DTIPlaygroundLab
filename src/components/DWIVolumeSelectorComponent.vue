@@ -6,11 +6,11 @@
       :rows="image_rows">
       <template v-for="(row, inde) in image_rows" :key="inde">
         <tr>
-          <td v-for="(elem, index) in row" :key="elem">
-            <img class="image-ar" :src="elem" @click="imageSelect(index)" @click.shift="imageZoom(index)" :id="'image_' + index"/>
+          <td v-for="index in row" :key="index">
+            <img class="image-ar" :src="imageUrl(index)" @click="imageSelect($event, index)"/>
             <div :style="{'text-align':'center', 'font-weight':'bold', 'background-color': (selected_images?.includes(Number(index))) ? '#1976D2' : 'white'}">DWI {{ index }}</div>
             <q-item-section>
-              <q-range thumb-size="13px" @update:model-value="singleImageThresh($event, index)" :min="Math.floor(image_computed.meta.info.volume_display_ranges[index][0])" :max="Math.floor(image_computed.meta.info.volume_display_ranges[index][1])" />
+              <q-range thumb-size="13px" :model-value="thresholdFor(index)" @update:model-value="singleImageThresh($event, index)" :min="displayRange(index)[0]" :max="displayRange(index)[1]" />
             </q-item-section>
           </td>
         </tr>
@@ -25,7 +25,6 @@ import { defineComponent, ref, onBeforeMount, onMounted, onUnmounted, watchEffec
 import lodash from 'lodash';
 import { storeToRefs } from 'pinia';
 import { useDMRIVolumeSelector_DWIVolumeSelector } from 'src/stores/dmrivolumeselector';
-import { stringify } from 'querystring';
 
 export default defineComponent({
 props: {
@@ -61,97 +60,76 @@ height: {
 },
 num_col: {
   type: Number,
-  defualt: 5,
+  default: 5,
 },
 selected_images: {
   type: Array,
-  defualt: [],
+  default: () => [],
 },
 },
 components: { 
           },
 setup (props, ctx) {
 const $r = useDMRIVolumeSelector_DWIVolumeSelector();
-const imageUrl = ref<string|null>(null);
 const image_computed = computed(() => props.imageMeta);
-const base_url_computed = computed(() => props.baseUrl);
 const slice_computed = computed(() => props.sliceIndex);
 const number_col = computed(() => props.num_col);
 // const pagination =  { rowsPerPage: 0 };
-const image_rows = ref<any>([]);
+const image_rows = ref<any>([]); // rows of gradient indices
 const selected_images = computed(() => props.selected_images);
-const display_single = ref(false);
-const current_image = ref<any>({ id: 0, src: '' });
-let image_urls: any[] = [];
-const zoom = ref(0);
-const image_wh = ref([0, 0]);
-let initial_wh = [0, 0];
+// Per-gradient {min, max} set by the user's range sliders; kept until another file is loaded.
+const thresholds = ref<Record<number, {min: number, max: number}>>({});
+watch(() => props.imageMeta?.filename, () => {
+  thresholds.value = {};
+});
 watch(image_computed, (nv_ov) => {
   populateTable();
 });
 
+// Backend takes integer min/max (type=int); keep min < max so float-valued images
+// don't collapse to min=max=0.
+function integerRange(min: number, max: number) {
+  const lo = Math.floor(Number(min) || 0);
+  let hi = Math.ceil(Number(max) || 0);
+  if (hi <= lo) hi = lo + 1;
+  return [lo, hi];
+}
+
+function displayRange(index: number) {
+  const range = props.imageMeta.meta.info.volume_display_ranges[index];
+  return integerRange(range[0], range[1]);
+}
+
+function thresholdFor(index: number) {
+  const [min, max] = displayRange(index);
+  return thresholds.value[index] ?? { min, max };
+}
+
+function imageUrl(index: number) {
+  const t = thresholdFor(index);
+  const [min, max] = integerRange(t.min, t.max);
+  return `${props.baseUrl}/${props.imageMeta.filename.replaceAll('/','_')}/${index}/${props.axisIndex}/${slice_computed.value}?min=${min}&max=${max}`;
+}
 
 function populateTable() {
   if(props.imageMeta) {
-    image_urls = [];
-    const image_url: any[] = [];
-    let iter_image : any = {};
-    for (let i = 0; i < props.imageMeta.meta.gradients.length; i += 1) {
-      const img_value = `${props.baseUrl}/${props.imageMeta.filename.replaceAll('/','_')}/${i}/${props.axisIndex}/${slice_computed.value}?min=${Math.floor(props.imageMeta.meta.info.volume_display_ranges[i][0])}&max=${Math.floor(props.imageMeta.meta.info.volume_display_ranges[i][1])}`;
-      if (image_wh.value[0] === 0) {
-        const image = new Image();
-        image.onload = function() {
-          const wh = [image.width, image.height];
-          initial_wh = wh;
-          image_wh.value = wh;
-        }
-        image.src = `${img_value}`;
-      }
-      image_urls.push(img_value);
-      iter_image[i] = img_value;
-      if ((i + 1) % number_col.value === 0) {
-        image_url.push(iter_image)
-        iter_image = {};
-      }
+    const cols = Math.max(1, Math.floor(number_col.value) || 1);
+    const rows: number[][] = [];
+    for (let i = 0; i < props.imageMeta.meta.gradients.length; i += cols) {
+      rows.push(lodash.range(i, Math.min(i + cols, props.imageMeta.meta.gradients.length)));
     }
-    if (Object.keys(iter_image).length > 0) image_url.push(iter_image);
-    image_rows.value = image_url;
+    image_rows.value = rows;
   }
 }
 
-function slideZoom(ev) {
-  const factor = 1 * ev;
-  const new_value = [initial_wh[0] * factor, initial_wh[1] * factor]
-  image_wh.value = new_value;
-}
-
-function imageZoom(ind: number) {
-  const selected = image_urls[ind];
-  current_image.value = { id: String(ind), src: selected };
-  display_single.value = true;
-}
-
-function imageSelect(index: number) {
+function imageSelect(event: MouseEvent, index: number) {
+  if (event.shiftKey) return;
   ctx.emit('selected', Number(index));
 }
 
 function singleImageThresh(event: any, index: number) {
-  const image = document.getElementById(`image_${index}`);
-  if (image) {
-    const src = image.getAttribute('src');
-    const updatedUrl = src!.replace(/min=\d+/, `min=${event.min}`).replace(/max=\d+/, `max=${event.max}`);
-    image.setAttribute('src', updatedUrl);
-  }
+  thresholds.value = { ...thresholds.value, [index]: { min: event.min, max: event.max } };
 }
-watch(selected_images,(nv,ov) => {
-  console.log(nv);
-});
-watch(slice_computed, (nv, ov) => {
-  populateTable();
-});
-watch(base_url_computed, (nv, ov) => {
-  populateTable();
-});
 watch(number_col, (nv, ov) => {
   populateTable();
 });
@@ -162,22 +140,17 @@ onMounted(async () => {
     // sliceIndex.value = 0;
     populateTable();    
   }
-  const div = document.getElementById('remove_max');
 });
 onUnmounted(() => {
 });
 return {
-  imageUrl,
   image_rows,
   selected_images,
-  display_single,
-  current_image,
-  zoom,
-  image_wh,
   image_computed,
+  imageUrl,
+  displayRange,
+  thresholdFor,
   imageSelect,
-  imageZoom,
-  slideZoom,
   singleImageThresh,
 };
 }
